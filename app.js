@@ -1,0 +1,539 @@
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+const STORAGE_KEY = 'cpns.cat.static.v1:' + location.pathname;
+const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+const SECTION_NAMES = { TWK: 'Tes Wawasan Kebangsaan', TIU: 'Tes Intelegensia Umum', TKP: 'Tes Karakteristik Pribadi' };
+let exam = null;
+let sampleExam = null;
+let packageCatalog = [];
+const drillNames = { series: 'deret', calculation: 'hitungan', story: 'soal cerita', comparison: 'perbandingan kuantitatif' };
+{
+  const modes = $('practice-mode');
+  const before = modes.querySelector('option[value="package"]');
+  for (const [id, title] of Object.entries({
+    sufficiency: 'Kecukupan data',
+    equivalence: 'Kesetaraan operasi',
+    estimation: 'Estimasi hasil hitung',
+    semantic: 'Analogi dan argumentasi',
+    routes: 'Rute dan jaringan',
+    constraints: 'Susunan dan penjadwalan',
+    logic: 'Logika verbal',
+    figural: 'Penalaran figural',
+    tables: 'Pola tabel dan kotak angka',
+  })) {
+    drillNames[id] = title.toLowerCase();
+    modes.add(new Option(`${title} (TIU)`, id), before);
+  }
+}
+const categoryCatalogs = {};
+let categoryListMode = null;
+const categorySelections = Object.fromEntries(Object.keys(drillNames).map(mode => [mode, []]));
+let session = null;
+let current = 0;
+let draft = null;
+let navigationVisible = false;
+let busy = false;
+let localDeadline = 0;
+let lastExpiryCheck = -Infinity;
+let participantName = 'PESERTA LATIHAN';
+let pendingId = null;
+
+function readStored() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+  catch { return {}; }
+}
+function persist() {
+  try {
+    if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify({ id: session.id, current, name: participantName }));
+    else localStorage.removeItem(STORAGE_KEY);
+  } catch { /* Practice remains usable when browser storage is disabled. */ }
+}
+function text(id, value) { $(id).textContent = value; }
+function element(tag, content, className) {
+  const node = document.createElement(tag);
+  if (content !== undefined) node.textContent = content;
+  if (className) node.className = className;
+  return node;
+}
+function appendImage(container, data, controls) {
+  if (!data) return;
+  const media = element('span', undefined, 'question-media');
+  const img = document.createElement('img');
+  img.alt = data.alt;
+  img.decoding = 'async';
+  const error = element('span', `Gambar tidak dapat dimuat. ${data.alt}`, 'image-error');
+  error.hidden = true;
+  error.setAttribute('role', 'status');
+  let zoom;
+  if (controls !== null) {
+    zoom = element('button', 'Perbesar gambar', 'image-zoom secondary-button');
+    zoom.type = 'button';
+    zoom.setAttribute('aria-label', `Perbesar gambar: ${data.alt}`);
+    zoom.setAttribute('aria-haspopup', 'dialog');
+    zoom.addEventListener('click', () => {
+      $('image-preview').replaceChildren();
+      appendImage($('image-preview'), data, null);
+      $('image-dialog').showModal();
+    });
+  }
+  img.addEventListener('error', () => {
+    img.hidden = true;
+    error.hidden = false;
+    if (zoom) zoom.disabled = true;
+  });
+  img.src = data.src;
+  const viewport = element('span', undefined, data.contains_text ? 'image-scroll' : 'image-fit');
+  if (data.contains_text) {
+    viewport.tabIndex = 0;
+    viewport.setAttribute('role', 'region');
+    viewport.setAttribute('aria-label', `${data.alt}. Geser untuk melihat seluruh gambar.`);
+  }
+  viewport.append(img);
+  media.append(viewport, error);
+  container.append(media);
+  if (zoom) (controls || media).append(zoom);
+}
+function appendAlternative(container, value) {
+  if (!value) return;
+  const details = element('details', undefined, 'text-alternative');
+  details.append(element('summary', 'Teks alternatif'), element('p', value));
+  container.append(details);
+}
+function showError(message) {
+  text('error-message', message);
+  $('connection-error').hidden = false;
+}
+function clearError() { $('connection-error').hidden = true; }
+function setStatus(message, dirty = false) {
+  text('save-status', message);
+  $('save-status').classList.toggle('dirty', dirty);
+  $('save-status').classList.toggle('sr-only', !dirty);
+}
+async function api(path, method = 'GET', body) {
+  return globalThis.cpnsStaticApi(path, method, body);
+}
+function sessionPath(suffix = '') { return `/api/sessions/${encodeURIComponent(session.id)}${suffix}`; }
+function answeredCount() { return session ? session.answers.filter((answer) => answer.choice !== null).length : 0; }
+function isDirty() { return session && !session.finished && draft !== session.answers[current].choice; }
+function syncButtons() {
+  $('start-button').disabled = busy || !exam || (isGenerated() && !currentCategories().length) || ($('practice-mode').value === 'package' && !packageCatalog.length) || Boolean(pendingId) || !validCategorySelection();
+  $('practice-settings').disabled = busy;
+  $('retry').disabled = busy;
+  const active = session && !session.finished;
+  $('finish-button').disabled = busy || !active;
+  $('finish-button').title = 'Akhiri sesi sekarang dan lihat hasil jawaban yang sudah disimpan.';
+  $('finish-area').hidden = !active;
+  for (const id of ['save-next', 'skip', 'confirm-finish', 'restart-button']) $(id).disabled = busy;
+  document.querySelectorAll('.option input, #question-grid button').forEach((button) => { button.disabled = busy; });
+}
+async function runAction(action) {
+  if (busy) return;
+  busy = true;
+  syncButtons();
+  clearError();
+  try { await action(); }
+  catch (error) {
+    if (error.status === 409 && session) {
+      try {
+        acceptSnapshot(await api(sessionPath()), true);
+        if (session.finished) return;
+      } catch { /* Keep the original error and the current draft. */ }
+    }
+    if (error.status === 404) {
+      session = null;
+      pendingId = null;
+      persist();
+      showScreen('setup');
+      if ($('finish-dialog').open) $('finish-dialog').close();
+    }
+    showError(error.name === 'TimeoutError' || error.name === 'TypeError'
+      ? 'Data situs tidak dapat dimuat. Jawaban belum tersimpan tetap berada di layar. Periksa koneksi lalu coba lagi.'
+      : error.message);
+  } finally {
+    busy = false;
+    syncButtons();
+  }
+}
+function showScreen(screen) {
+  if (screen !== document.body.dataset.screen && $('image-dialog').open) $('image-dialog').close();
+  document.body.dataset.screen = screen;
+  for (const name of ['setup', 'exam', 'result']) $(`${name}-screen`).hidden = name !== screen;
+  $('exam-status').hidden = screen !== 'exam';
+  text('header-subtitle', screen === 'setup' ? 'Latihan TIU otomatis dan paket SKD' : `Peserta: ${participantName}`);
+}
+function acceptSnapshot(data, preserveDraft = false) {
+  const newSession = data.id !== session?.id;
+  const oldDraft = draft;
+  const keepDraft = preserveDraft && isDirty();
+  session = data;
+  exam = data.exam;
+  pendingId = null;
+  current = Math.min(Math.max(current, 0), session.questions.length - 1);
+  localDeadline = performance.now() + Math.max(0, data.deadline - data.server_now) * 1000;
+  draft = keepDraft ? oldDraft : session.answers[current].choice;
+  if (newSession) restoreSettings(data.settings);
+  persist();
+  if (session.finished) renderResults();
+  else renderExam();
+}
+function selectedCategories() {
+  return [...document.querySelectorAll('#category-list input:checked')].map((input) => input.value);
+}
+function validCategorySelection() {
+  return !isGenerated() || $('category-mode').value === 'all' || selectedCategories().length > 0;
+}
+function isGenerated() { return !['sample', 'package'].includes($('practice-mode').value); }
+function startSettings() {
+  if ($('practice-mode').value === 'sample') return { mode: 'sample' };
+  if ($('practice-mode').value === 'package') return { mode: 'package', package_id: $('package-id').value, duration_minutes: Number($('package-duration').value) };
+  const difficulty = $('difficulty').value;
+  return { mode: $('practice-mode').value, ...(difficulty ? { difficulty } : {}), config: {
+    categories: $('category-mode').value === 'all' ? [] : selectedCategories(),
+    count: Number($('series-count').value),
+    duration_minutes: Number($('series-duration').value),
+  } };
+}
+function restoreSettings(settings) {
+  $('practice-mode').value = settings.mode;
+  if (settings.mode === 'package') {
+    $('package-id').value = settings.package_id;
+    $('package-duration').value = settings.duration_minutes;
+  } else if (settings.mode !== 'sample') {
+    renderCategoryList();
+    const { categories, count, duration_minutes } = settings.config;
+    $('difficulty').value = settings.difficulty || '';
+    $('category-mode').value = categories.length ? 'selected' : 'all';
+    document.querySelectorAll('#category-list input').forEach((input) => { input.checked = categories.includes(input.value); });
+    $('series-count').value = count;
+    $('series-duration').value = duration_minutes;
+  }
+  renderMetadata();
+}
+function currentCategories() {
+  return categoryCatalogs[$('practice-mode').value] || [];
+}
+function renderCategoryList() {
+  const mode = $('practice-mode').value;
+  if (!isGenerated() || categoryListMode === mode) return;
+  if (categoryListMode) categorySelections[categoryListMode] = selectedCategories();
+  categoryListMode = mode;
+  const selected = new Set(categorySelections[mode]);
+  $('category-list').replaceChildren(...currentCategories().map((category) => {
+    const label = element('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox'; input.value = category.id; input.checked = selected.has(category.id);
+    label.append(input, element('span', category.title));
+    return label;
+  }));
+}
+function renderMetadata() {
+  renderCategoryList();
+  const generated = isGenerated();
+  const packaged = $('practice-mode').value === 'package';
+  $('package-settings').hidden = !packaged;
+  $('package-settings').disabled = !packaged;
+  const series = $('practice-mode').value === 'series';
+  const mode = $('practice-mode').value;
+  const kind = drillNames[mode];
+  const custom = $('category-mode').value === 'selected';
+  $('series-settings').hidden = !generated;
+  $('series-settings').disabled = !generated;
+  $('category-picker').hidden = !custom;
+  $('category-picker').disabled = !custom;
+  const selected = selectedCategories();
+  text('category-hint', selected.length ? `${selected.length} kategori dipilih.` : 'Pilih minimal satu kategori untuk mulai latihan.');
+  if (generated) {
+    const label = !custom ? 'Campuran semua kategori' : selected.length === 1
+      ? currentCategories().find((category) => category.id === selected[0]).title : `Campuran ${selected.length} kategori`;
+    text('exam-title', `Latihan ${kind} — ${label}`);
+    text('exam-code', 'Dipilih dari bank latihan statis');
+    text('exam-details', `${$('series-count').value || '—'} soal TIU · ${$('series-duration').value || '—'} menit`);
+    const instruction = {
+      comparison: 'Bandingkan P dan Q yang nilainya pasti. Pilih satu hubungan yang benar.',
+      sufficiency: 'Tentukan apakah pernyataan (1), (2), keduanya, atau tidak satu pun cukup untuk menjawab pertanyaan.',
+      equivalence: 'Pilih operasi dengan hasil yang sama persis. Perhatikan faktor dan pecahan yang setara.',
+      estimation: 'Pilih nilai yang paling dekat dengan hasil hitung. Perhatikan jarak antar pilihan.',
+      semantic: 'Perhatikan arah hubungan makna dan pilih bukti yang benar-benar relevan dengan klaim.',
+      routes: 'Ikuti arah panah pada peta. Persilangan garis di luar pos tidak membentuk sambungan.',
+      constraints: 'Gabungkan petunjuk untuk menemukan susunan yang mungkin, wajib, atau mustahil.',
+      logic: 'Gunakan hanya premis yang diberikan. Pilih kesimpulan yang berlaku pada setiap keadaan yang memenuhi premis.',
+      figural: 'Amati perubahan gambar. Pilih satu gambar yang memenuhi aturan dan gunakan tombol perbesar untuk memeriksa detail.',
+      tables: 'Temukan hubungan antarangka dan pilih nilai pengganti tanda tanya.',
+    }[mode] || `Soal ${kind === 'soal cerita' ? 'cerita' : kind} otomatis dengan lima pilihan jawaban.`;
+    text('exam-description', `${instruction} Benar 5 poin, salah atau kosong 0 poin. Pembahasan ${series ? 'pola' : 'langkah demi langkah'} tersedia setelah latihan selesai.`);
+  } else if (packaged) {
+    const selectedPackage = packageCatalog.find((item) => item.id === $('package-id').value);
+    text('exam-title', selectedPackage?.title || 'Belum ada paket lokal');
+    text('exam-code', selectedPackage?.id || '—');
+    text('exam-details', selectedPackage ? `${selectedPackage.question_count} soal · ${$('package-duration').value || '—'} menit · ${selectedPackage.sections.filter((s) => s.count).map((s) => `${s.section} ${s.count}`).join(', ')}` : 'Tambahkan paket untuk mulai latihan.');
+    text('exam-description', selectedPackage?.description || 'Paket yang tersedia akan muncul di daftar ini.');
+  } else if (sampleExam) {
+    text('exam-title', sampleExam.title);
+    text('exam-code', sampleExam.id);
+    text('exam-details', `${sampleExam.question_count} soal · ${Math.ceil(sampleExam.duration_seconds / 60)} menit · ${sampleExam.sections.filter((s) => s.count).map((s) => `${s.section} ${s.count}`).join(', ')}`);
+    text('exam-description', sampleExam.description);
+  }
+  syncButtons();
+}
+// Generated diagrams carry a plain-text copy for accessible and text-only clients.
+function promptText(question) {
+  const alt = question.prompt_image?.alt;
+  return alt && question.prompt.endsWith('\n\n' + alt)
+    ? question.prompt.slice(0, -alt.length - 2) : question.prompt;
+}
+function renderExam() {
+  showScreen('exam');
+  text('status-total', session.questions.length);
+  text('status-answered', answeredCount());
+  $('answer-progress').max = session.questions.length;
+  $('answer-progress').value = answeredCount();
+  const question = session.questions[current];
+  text('question-topic', `${SECTION_NAMES[question.section] || question.section} (${question.section})`);
+  text('question-source', session.settings.mode === 'package' ? question.topic : '');
+  $('question-source').hidden = session.settings.mode !== 'package';
+  text('question-number', `Soal ${current + 1} dari ${session.questions.length}`);
+  $('skip').hidden = current === session.questions.length - 1;
+  text('question-prompt', promptText(question));
+  $('question-prompt').hidden = Boolean(question.prompt_image?.contains_text);
+  $('question-image').replaceChildren();
+  appendImage($('question-image'), question.prompt_image);
+  if (question.prompt_image?.contains_text) appendAlternative($('question-image'), question.prompt);
+  const figural = session.settings.mode === 'figural';
+  $('answer-options').classList.toggle('figural-options', figural);
+  $('answer-options').replaceChildren(...question.options.map((option, index) => {
+    const choice = element('div', undefined, 'option-choice');
+    const label = element('label', undefined, 'option');
+    const radio = document.createElement('input');
+    radio.type = 'radio'; radio.name = 'answer'; radio.value = index;
+    radio.checked = draft === index;
+    const letter = element('span', LETTERS[index], 'option-letter');
+    const wording = element('span', undefined, 'option-text');
+    if (!figural) wording.append(element('span', option, question.option_images?.[index]?.contains_text ? 'sr-only' : undefined));
+    // Zoom is outside the label so opening the diagram never selects an answer.
+    appendImage(wording, question.option_images?.[index], choice);
+    if (figural) {
+      const zoom = choice.querySelector('.image-zoom');
+      zoom.textContent = 'Perbesar';
+      zoom.setAttribute('aria-label', `Perbesar pilihan ${LETTERS[index]}`);
+    }
+    radio.addEventListener('change', () => {
+      draft = index;
+      setStatus(isDirty() ? 'Pilihan belum disimpan. Klik Simpan dan Lanjutkan.' : 'Jawaban ini sudah tersimpan.', isDirty());
+      syncButtons();
+    });
+    label.append(radio, letter, wording);
+    choice.prepend(label);
+    return choice;
+  }));
+  renderGrid();
+  tick();
+  syncButtons();
+}
+function renderGrid() {
+  const scrollTop = $('navigation').scrollTop;
+  const focusedIndex = [...$('question-grid').children].indexOf(document.activeElement);
+  $('question-grid').replaceChildren(...session.questions.map((_, index) => {
+    const choice = session.answers[index].choice;
+    const button = element('button', index + 1);
+    button.type = 'button';
+    button.classList.toggle('answered', choice !== null);
+    button.classList.toggle('current', index === current);
+    const status = `Soal ${index + 1}, ${choice === null ? 'belum dijawab' : `jawaban ${LETTERS[choice]}`}${index === current ? ', soal aktif' : ''}`;
+    button.setAttribute('aria-label', status);
+    button.title = status;
+    if (index === current) button.setAttribute('aria-current', 'step');
+    button.addEventListener('click', () => goTo(index));
+    return button;
+  }));
+  $('navigation').scrollTop = scrollTop;
+  if (focusedIndex >= 0) $('question-grid').children[focusedIndex]?.focus({ preventScroll: true });
+  $('navigation-content').classList.toggle('collapsed', !navigationVisible);
+  $('nav-toggle').setAttribute('aria-expanded', String(navigationVisible));
+  text('nav-toggle', `${navigationVisible ? 'Sembunyikan' : 'Tampilkan'} nomor soal · ${current + 1} / ${session.questions.length}`);
+  syncButtons();
+}
+function focusQuestion() {
+  $('question-scroll').scrollTop = 0;
+  $('question-number').focus({ preventScroll: true });
+}
+function goTo(index, message = '') {
+  if (!session || session.finished || busy) return;
+  const discarded = isDirty();
+  current = index;
+  draft = session.answers[index].choice;
+  persist();
+  renderExam();
+  setStatus(message || (discarded ? 'Perubahan pilihan sebelumnya tidak disimpan.' : ''), discarded);
+  focusQuestion();
+}
+function nextQuestion() { return (current + 1) % session.questions.length; }
+function tick() {
+  if (!session || session.finished) return;
+  const remaining = Math.max(0, Math.ceil((localDeadline - performance.now()) / 1000));
+  const hours = Math.floor(remaining / 3600);
+  const minutes = Math.floor((remaining % 3600) / 60);
+  const seconds = remaining % 60;
+  text('timer', [hours, minutes, seconds].map((n) => String(n).padStart(2, '0')).join(':'));
+  $('timer').classList.toggle('urgent', remaining <= 60);
+  if (!remaining && !busy && performance.now() - lastExpiryCheck > 5000) {
+    lastExpiryCheck = performance.now();
+    runAction(async () => {
+      setStatus('Waktu habis. Mengambil hasil ujian…');
+      acceptSnapshot(await api(sessionPath()));
+    });
+  }
+}
+function renderResults() {
+  if ($('image-dialog').open) $('image-dialog').close();
+  if ($('finish-dialog').open) $('finish-dialog').close();
+  showScreen('result');
+  const result = session.result;
+  text('result-exam', exam.title);
+  text('result-code', exam.id);
+  const rows = [
+    ['NAMA PESERTA', participantName], ['NO PESERTA', 'SIM-0001'],
+    ...result.sections.filter((section) => section.count > 0).map((section) => [section.section, `${section.score} / ${section.max_score}`]),
+    ['SOAL DIJAWAB', `${result.answered} / ${session.questions.length}`],
+    ['WAKTU PENGERJAAN', `${Math.floor(result.elapsed_seconds / 60)} menit ${result.elapsed_seconds % 60} detik`],
+    ['Total Nilai', `${result.score} / ${result.max_score}`],
+  ];
+  $('result-rows').replaceChildren(...rows.map(([label, value]) => {
+    const row = element('tr');
+    const heading = element('th', label); heading.scope = 'row';
+    row.append(heading, element('td', value));
+    return row;
+  }));
+  text('result-message', `${result.timed_out ? 'Waktu ujian telah habis.' : 'Terima kasih sudah mengikuti latihan.'} Nilai latihan ini bukan penentuan kelulusan SKD.`);
+  $('review-list').replaceChildren(...result.reviews.map((review, index) => {
+    const question = session.questions[index];
+    const details = element('details');
+    details.append(element('summary', `${index + 1}. ${question.section} — ${question.topic} · ${review.points}/5`));
+    if (!question.prompt_image?.contains_text) details.append(element('p', promptText(question)));
+    appendImage(details, question.prompt_image);
+    if (question.prompt_image?.contains_text) appendAlternative(details, question.prompt);
+    const list = element('ol'); list.type = 'A';
+    question.options.forEach((option, i) => {
+      const visual = session.settings.mode === 'figural' || question.option_images?.[i]?.contains_text;
+      const item = element('li', `${visual ? '' : option} (${review.option_points[i]} poin)${review.choice === i ? ' — jawaban Anda' : ''}${review.best_choice === i ? ' — jawaban terbaik' : ''}`);
+      item.classList.toggle('best', review.best_choice === i);
+      item.classList.toggle('chosen', review.choice === i);
+      appendImage(item, question.option_images?.[i]);
+      if (question.option_images?.[i]?.contains_text) appendAlternative(item, option);
+      list.append(item);
+    });
+    details.append(list);
+    if (review.choice === null) details.append(element('p', 'Soal ini tidak dijawab. Nilai: 0.'));
+    details.append(element('p', review.explanation, 'review-note'));
+    appendImage(details, review.explanation_image);
+    return details;
+  }));
+}
+async function loadPage() {
+  const stored = readStored();
+  if (!session) {
+    pendingId = typeof stored.id === 'string' ? stored.id : null;
+    participantName = typeof stored.name === 'string' ? stored.name.slice(0, 60) : participantName;
+    current = Number.isInteger(stored.current) && stored.current >= 0 ? stored.current : 0;
+  }
+  $('participant-name').value = participantName;
+  await runAction(async () => {
+    [sampleExam, packageCatalog] = await Promise.all([
+      api('/api/exam'), api('/api/packages'),
+      ...Object.keys(drillNames).map(async mode => {
+        categoryCatalogs[mode] = await api(`/api/${mode}/categories`);
+      }),
+    ]);
+    const previousPackage = $('package-id').value;
+    $('package-id').replaceChildren(...packageCatalog.map((item) => {
+      const option = element('option', item.title);
+      option.value = item.id;
+      return option;
+    }));
+    if (packageCatalog.some((item) => item.id === previousPackage)) $('package-id').value = previousPackage;
+    exam = sampleExam;
+    if (categoryListMode) categorySelections[categoryListMode] = selectedCategories();
+    categoryListMode = null;
+    renderMetadata();
+    const id = session?.id || pendingId;
+    if (id) {
+      const snapshot = await api(`/api/sessions/${encodeURIComponent(id)}`);
+      current = Math.min(current, snapshot.questions.length - 1);
+      acceptSnapshot(snapshot, true);
+    } else showScreen('setup');
+  });
+}
+
+$('start-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!exam || pendingId || !validCategorySelection()) return;
+  const settings = startSettings();
+  participantName = $('participant-name').value.trim() || 'PESERTA LATIHAN';
+  runAction(async () => {
+    current = 0; navigationVisible = false;
+    acceptSnapshot(await api('/api/sessions', 'POST', settings));
+    setStatus('Pilih jawaban, lalu klik Simpan dan Lanjutkan.');
+    focusQuestion();
+  });
+});
+$('practice-settings').addEventListener('input', renderMetadata);
+$('practice-settings').addEventListener('change', renderMetadata);
+$('reset-name').addEventListener('click', () => { $('participant-name').value = 'PESERTA LATIHAN'; });
+for (const [id, rules] of [['tab-start', false], ['tab-rules', true]]) {
+  $(id).addEventListener('click', () => {
+    $('setup-content').hidden = rules;
+    $('rules-content').hidden = !rules;
+    $('tab-start').setAttribute('aria-pressed', String(!rules));
+    $('tab-rules').setAttribute('aria-pressed', String(rules));
+  });
+}
+$('save-next').addEventListener('click', () => {
+  if (draft === null) {
+    setStatus('Pilih satu jawaban terlebih dahulu, atau buka nomor soal lainnya.', true);
+    document.querySelector('.option input')?.focus();
+    return;
+  }
+  runAction(async () => {
+    const index = current;
+    const data = await api(sessionPath('/answer'), 'PUT', { question_id: session.questions[index].id, choice: draft, flagged: false });
+    current = nextQuestion();
+    acceptSnapshot(data);
+    setStatus(`Jawaban soal ${index + 1} tersimpan.${answeredCount() === session.questions.length ? ' Semua soal sudah dijawab. Anda dapat memilih Akhiri Sesi.' : ''}`);
+    focusQuestion();
+  });
+});
+$('skip').addEventListener('click', () => goTo(nextQuestion()));
+$('nav-toggle').addEventListener('click', () => { navigationVisible = !navigationVisible; renderGrid(); });
+$('finish-button').addEventListener('click', () => {
+  text('dialog-unanswered', session.questions.length - answeredCount());
+  $('dialog-unsaved').hidden = !isDirty();
+  $('finish-dialog').showModal();
+  $('cancel-finish').focus();
+});
+$('cancel-finish').addEventListener('click', () => $('finish-dialog').close());
+$('confirm-finish').addEventListener('click', () => runAction(async () => {
+  acceptSnapshot(await api(sessionPath('/finish'), 'POST'));
+}));
+$('review-button').addEventListener('click', () => {
+  $('review-list').hidden = !$('review-list').hidden;
+  $('review-button').setAttribute('aria-expanded', String(!$('review-list').hidden));
+  text('review-button', $('review-list').hidden ? 'Lihat Pembahasan' : 'Tutup Pembahasan');
+});
+$('restart-button').addEventListener('click', () => {
+  session = null; pendingId = null; current = 0; draft = null;
+  persist(); clearError(); showScreen('setup'); renderMetadata();
+  $('review-list').hidden = true;
+  text('review-button', 'Lihat Pembahasan');
+  $('review-button').setAttribute('aria-expanded', 'false');
+  $('tab-start').click();
+  $('start-button').focus();
+});
+$('retry').addEventListener('click', loadPage);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && session && !session.finished && !busy) runAction(async () => acceptSnapshot(await api(sessionPath()), true));
+});
+window.addEventListener('beforeunload', (event) => {
+  if (isDirty()) { event.preventDefault(); event.returnValue = ''; }
+});
+setInterval(tick, 250);
+loadPage();

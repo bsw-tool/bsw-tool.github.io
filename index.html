@@ -1,261 +1,138 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Block Chess — Download for Android</title>
-<meta name="description" content="Block Chess: take turns placing pieces on a shared 8×8 board. Play the bot, climb the ranks, or challenge friends over Wi-Fi with a chess clock." />
-<style>
-    /* Palette mirror (palette.gd) */
-    :root {
-        --bg-top:   #243b55;
-        --bg-bot:   #101827;
-        --panel:    #1d3557;
-        --panel2:   #314d73;
-        --line:     #13243c;
-        --text:     #dde7f5;
-        --dim:      #93a5c8;
-        --gold:     #f4b942;
-        --ok:       #4ecb8d;
-        --cyan:     #22e0ff;
-        --magenta:  #ff3caa;
-        --purple:   #7c5cfc;
-        --shade-h:  5px;       /* Style.SHADE_BUTTON */
-    }
-    * { box-sizing: border-box; margin: 0; }
-    html { scroll-behavior: smooth; }
-    body {
-        background: radial-gradient(130% 70% at 50% 0%, var(--bg-top), var(--bg-bot) 75%) fixed;
-        color: var(--text);
-        font-family: Arial, Helvetica, sans-serif;
-        min-height: 100vh;
-        display: flex; flex-direction: column; align-items: center;
-        padding: 40px 20px 60px;
-    }
-    .wrap { width: 100%; max-width: 560px; }
-
-    /* ── language toggle (EN | ID), pinned to the top corner ───────── */
-    .lang {
-        position: absolute; top: 14px; right: 16px;
-        display: flex; gap: 4px;
-        background: var(--panel); border-radius: 12px; padding: 4px;
-        box-shadow: 0 3px 0 var(--line);
-    }
-    .lang button {
-        border: none; cursor: pointer; font: inherit; font-weight: bold;
-        font-size: 13px; padding: 5px 12px; border-radius: 9px;
-        background: transparent; color: var(--dim);
-    }
-    .lang button.active { background: var(--gold); color: #3a2b06; }
-
-    /* ── logo + hero ───────────────────────────────────────────────── */
-    .logo { text-align: center; font-size: 34px; font-weight: bold; letter-spacing: 2px; }
-    .logo span { color: var(--gold); }
-    .tagline { text-align: center; color: var(--dim); margin-top: 10px; font-size: 16px; }
-
-    /* a tiny decorative board so the page instantly reads as the game */
-    .mini-board {
-        display: grid; grid-template-columns: repeat(8, 26px); gap: 3px;
-        background: var(--panel); border-radius: 14px; padding: 7px;
-        box-shadow: 0 5px 0 var(--line);
-        width: max-content; margin: 28px auto 0;
-    }
-    .mini-board .c { width: 26px; height: 26px; border-radius: 5px; background: #16273f; }
-    .mini-board .on {
-        box-shadow: inset 0 -3px 0 rgba(0,0,0,.28), inset 0 2px 0 rgba(255,255,255,.30);
-    }
-
-    /* ── download button (the game's gold candy button) ────────────── */
-    .dl-row { text-align: center; margin-top: 34px; }
-    a.dl {
-        display: inline-block; text-decoration: none; cursor: pointer;
-        background: var(--gold); color: #3a2b06;
-        font-size: 20px; font-weight: bold;
-        padding: 16px 38px; border-radius: 16px;
-        box-shadow: 0 var(--shade-h) 0 #b8860b;
-        transition: transform .06s;
-    }
-    a.dl:active { transform: translateY(var(--shade-h)); box-shadow: none; }
-    a.dl small { display: block; font-size: 12px; font-weight: normal; margin-top: 3px; }
-    .dl-meta { color: var(--dim); font-size: 13px; margin-top: 12px; }
-
-    /* ── info cards ────────────────────────────────────────────────── */
-    h2 { font-size: 15px; color: var(--dim); text-transform: uppercase;
-         letter-spacing: 1px; margin: 42px 0 14px; text-align: center; }
-    .card {
-        background: var(--panel); border-radius: 16px; padding: 16px 18px;
-        box-shadow: 0 4px 0 var(--line); margin-bottom: 12px;
-        display: flex; gap: 14px; align-items: flex-start;
-    }
-    .card .ico {
-        width: 40px; height: 40px; border-radius: 50%; flex: none;
-        background: var(--panel2); display: flex; align-items: center;
-        justify-content: center; font-size: 19px;
-    }
-    .card b { display: block; font-size: 15px; margin-bottom: 3px; }
-    .card p { color: var(--dim); font-size: 14px; line-height: 1.45; }
-    .card p em { color: var(--gold); font-style: normal; font-weight: bold; }
-
-    /* ── install steps ─────────────────────────────────────────────── */
-    ol.steps { list-style: none; counter-reset: n; padding: 0; }
-    ol.steps li {
-        counter-increment: n; position: relative;
-        background: var(--panel); border-radius: 14px;
-        box-shadow: 0 4px 0 var(--line);
-        padding: 13px 16px 13px 54px; margin-bottom: 10px;
-        color: var(--dim); font-size: 14px; line-height: 1.45;
-    }
-    ol.steps li::before {
-        content: counter(n);
-        position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
-        width: 28px; height: 28px; border-radius: 50%;
-        background: var(--gold); color: #3a2b06;
-        font-weight: bold; font-size: 14px;
-        display: flex; align-items: center; justify-content: center;
-    }
-    ol.steps li b { color: var(--text); }
-
-    footer { color: var(--dim); font-size: 12px; text-align: center; margin-top: 44px; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Latihan CAT CPNS dengan soal TWK, TIU, dan TKP serta tampilan simulasi yang mudah digunakan.">
+  <title>Simulasi CAT CPNS</title>
+  <link rel="stylesheet" href="./app.css">
+  <script type="module" src="./static-bootstrap.mjs"></script>
 </head>
-<body>
-
-<div class="lang" role="group" aria-label="Language">
-    <button id="lang-en" onclick="setLang('en')">EN</button>
-    <button id="lang-id" onclick="setLang('id')">ID</button>
-</div>
-
-<div class="wrap">
-
-    <div class="logo">BLOCK<span>CHESS</span></div>
-    <div class="tagline" data-i18n="tagline"></div>
-
-    <div class="mini-board" id="board" aria-hidden="true"></div>
-
-    <div class="dl-row">
-        <a class="dl" href="/block_chess.apk" download="block_chess.apk">
-            <span data-i18n="dl"></span>
-            <small data-i18n="dl_small"></small>
-        </a>
-        <div class="dl-meta" data-i18n="dl_meta"></div>
+<body data-screen="setup">
+  <noscript><p class="notice">Aktifkan JavaScript untuk menggunakan simulasi CAT.</p></noscript>
+  <div id="connection-error" class="notice error" role="alert" hidden><span id="error-message"></span> <button id="retry" type="button">Coba lagi</button></div>
+  <header class="cat-header">
+    <div class="exam-heading"><p class="app-title">Simulasi CAT SKD CPNS</p><p id="header-subtitle">Latihan TWK, TIU, dan TKP</p></div>
+    <div id="exam-status" class="exam-status" aria-label="Informasi ujian" hidden>
+      <div class="exam-progress"><span id="progress-label"><span id="status-answered">0</span> / <span id="status-total">—</span><span class="sr-only"> soal sudah dijawab</span></span><progress id="answer-progress" value="0" max="15" aria-labelledby="progress-label"></progress></div>
+      <div class="timer-stat"><img class="icon light-icon" src="./assets/clock.svg" alt=""><output id="timer" aria-label="Sisa waktu ujian">00:15:00</output></div>
     </div>
+  </header>
 
-    <h2 data-i18n="h_features"></h2>
-    <div class="card"><div class="ico">🧩</div><div>
-        <b data-i18n="f1_t"></b>
-        <p data-i18n="f1_p"></p>
-    </div></div>
-    <div class="card"><div class="ico">🏆</div><div>
-        <b data-i18n="f2_t"></b>
-        <p data-i18n="f2_p"></p>
-    </div></div>
-    <div class="card"><div class="ico">📶</div><div>
-        <b data-i18n="f3_t"></b>
-        <p data-i18n="f3_p"></p>
-    </div></div>
-    <div class="card"><div class="ico">⏱️</div><div>
-        <b data-i18n="f4_t"></b>
-        <p data-i18n="f4_p"></p>
-    </div></div>
-    <div class="card"><div class="ico">🔥</div><div>
-        <b data-i18n="f5_t"></b>
-        <p data-i18n="f5_p"></p>
-    </div></div>
+  <main id="setup-screen">
+    <nav class="setup-tabs" aria-label="Persiapan ujian">
+      <button id="tab-start" type="button" aria-pressed="true">Awal</button>
+      <button id="tab-rules" type="button" aria-pressed="false">Peraturan dan Tata Cara</button>
+    </nav>
+    <div id="setup-content" class="setup-content">
+      <fieldset><legend>Informasi Ujian</legend>
+        <dl class="details"><dt>Nama Tes</dt><dd id="exam-title">Memuat latihan…</dd><dt>Kode Tes</dt><dd id="exam-code">—</dd><dt>Jumlah Soal</dt><dd id="exam-details">—</dd></dl>
+        <p id="exam-description" class="description"></p>
+      </fieldset>
+      <form id="start-form">
+        <fieldset id="practice-settings"><legend>Pengaturan Latihan</legend>
+          <div class="practice-fields">
+            <label for="practice-mode">Jenis latihan</label>
+            <select id="practice-mode"><option value="series">Deret angka otomatis (TIU)</option><option value="calculation">Hitungan, pecahan, desimal &amp; persen (TIU)</option><option value="comparison">Perbandingan kuantitatif (TIU)</option><option value="story">Soal cerita otomatis (TIU)</option><option value="package" hidden disabled>Paket soal impor (TWK, TIU, TKP)</option><option value="sample">Paket contoh TWK, TIU, TKP</option></select>
+          </div>
+          <fieldset id="package-settings" hidden disabled><legend>Paket latihan</legend>
+            <div class="practice-fields">
+              <label for="package-id">Pilih paket</label><select id="package-id" required></select>
+              <label for="package-duration">Durasi latihan (menit)</label><input id="package-duration" type="number" min="1" max="1440" step="1" value="100" required>
+            </div>
+            <p class="secondary">Durasi latihan dapat Anda atur. Soal mengikuti urutan paket; kunci dan pembahasan tersedia setelah sesi selesai.</p>
+          </fieldset>
+          <fieldset id="series-settings" class="series-settings"><legend class="sr-only">Pengaturan soal otomatis</legend>
+            <p class="secondary">Soal dipilih acak dari bank latihan yang dibuat saat situs dibangun. Soal yang sama tetap tersedia saat halaman dimuat ulang.</p>
+            <div class="practice-fields">
+              <label for="category-mode">Kategori soal</label>
+              <select id="category-mode"><option value="all">Campuran acak semua kategori</option><option value="selected">Pilih kategori sendiri</option></select>
+            </div>
+            <div class="practice-fields">
+              <label for="difficulty">Tingkat kesulitan</label>
+              <select id="difficulty">
+                <option value="">Campuran</option>
+                <option value="easy">Mudah</option>
+                <option value="medium">Sedang</option>
+                <option value="hard">Sulit</option>
+              </select>
+            </div>
+            <fieldset id="category-picker" hidden><legend>Pilih satu atau beberapa kategori</legend>
+              <div id="category-list" class="category-list"></div>
+              <p id="category-hint" class="secondary" aria-live="polite">Pilih minimal satu kategori.</p>
+            </fieldset>
+            <div class="practice-fields">
+              <label for="series-count">Jumlah soal</label><input id="series-count" type="number" min="1" max="100" step="1" value="20" required>
+              <label for="series-duration">Durasi (menit)</label><input id="series-duration" type="number" min="1" max="180" step="1" value="20" required>
+            </div>
+            <p class="secondary">1–100 soal · 1–180 menit. Campuran dibagi merata antar kategori terpilih dan diacak urutannya.</p>
+          </fieldset>
+        </fieldset>
+        <fieldset><legend>Informasi Peserta</legend>
+          <div class="participant-fields"><label for="participant-name">Nama Peserta</label><input id="participant-name" name="name" value="PESERTA LATIHAN" maxlength="60" required autocomplete="off"><span>Nomor Peserta</span><span>SIM-0001</span></div>
+          <div class="setup-actions"><button id="start-button" class="blue-button" type="submit" disabled>Mulai Ujian</button><button id="reset-name" class="secondary-button" type="button">Batal</button></div>
+          <p class="secondary">Data identitas resmi tidak diperlukan untuk latihan. Waktu berjalan setelah Anda memilih Mulai Ujian.</p>
+        </fieldset>
+      </form>
+    </div>
+    <section id="rules-content" class="setup-content" hidden>
+      <fieldset><legend>Peraturan dan Tata Cara</legend>
+        <ol class="rules">
+          <li>Pilih satu jawaban, kemudian tekan <strong>Simpan dan Lanjutkan</strong>. Memilih opsi saja belum menyimpan jawaban.</li>
+          <li>Gunakan <strong>Lewatkan</strong> untuk pindah tanpa menyimpan perubahan pilihan.</li>
+          <li>Kotak merah menunjukkan soal yang belum dijawab, hijau menunjukkan jawaban tersimpan, dan kuning menunjukkan soal yang sedang dibuka.</li>
+          <li>Klik nomor soal untuk meninjau atau mengganti jawaban. Simpan kembali setelah mengubah pilihan.</li>
+          <li>Gunakan <strong>Akhiri Sesi</strong> di navigasi kapan saja, termasuk saat masih ada soal kosong. Hanya jawaban yang sudah disimpan yang dinilai; soal kosong bernilai 0. Saat waktu habis, sesi berakhir otomatis.</li>
+          <li>Muat ulang halaman untuk melanjutkan sesi yang sama. Waktu tetap berjalan saat halaman ditutup.</li>
+        </ol>
+        <p>TWK dan TIU: benar 5, salah atau kosong 0. TKP: pilihan berbobot 1–5, kosong 0. Nilai dan pembahasan tersedia setelah sesi selesai.</p>
+        <p>Jumlah soal mengikuti paket yang dipilih. Sesi disimpan di browser ini sampai 24 jam setelah batas waktu. Menghapus data situs akan menghapus progres.</p>
+      </fieldset>
+    </section>
+  </main>
 
-    <h2 data-i18n="h_install"></h2>
-    <ol class="steps">
-        <li data-i18n="s1"></li>
-        <li data-i18n="s2"></li>
-        <li data-i18n="s3"></li>
-    </ol>
+  <main id="exam-screen" hidden>
+    <aside id="navigation" class="navigation" aria-label="Navigasi soal">
+      <button id="nav-toggle" class="nav-toggle" type="button" aria-expanded="false" aria-controls="navigation-content">Tampilkan nomor soal</button>
+      <div id="navigation-content">
+        <div id="question-grid" class="question-grid"></div>
+        <div class="legend"><span><i class="green-swatch" aria-hidden="true"></i>Sudah Dijawab</span><span><i class="yellow-swatch" aria-hidden="true"></i>Soal Aktif</span><span><i class="red-swatch" aria-hidden="true"></i>Belum Dijawab</span></div>
+      </div>
+      <div id="finish-area" class="finish-area" hidden><button id="finish-button" class="finish-button" type="button" disabled>Akhiri Sesi</button></div>
+    </aside>
+    <section class="question-area" aria-label="Lembar soal">
+      <div id="question-scroll" class="question-scroll">
+        <div class="question-heading"><h1 id="question-number" tabindex="-1"></h1><p id="question-topic" class="question-topic"></p></div>
+        <p id="question-source" class="secondary" hidden></p>
+        <fieldset class="question-box" aria-labelledby="question-number" aria-describedby="question-prompt"><legend class="sr-only">Pilih satu jawaban</legend><p id="question-prompt"></p><div id="question-image"></div><div id="answer-options"></div></fieldset>
+      </div>
+      <div class="question-footer"><div class="question-actions"><button id="save-next" class="blue-button" type="button"><img class="icon light-icon" src="./assets/floppy-disk.svg" alt="">Simpan dan Lanjutkan</button><button id="skip" class="skip-button" type="button"><img class="icon" src="./assets/forward.svg" alt="">Lewatkan</button></div>
+      <p id="save-status" class="save-status sr-only" role="status" aria-live="polite"></p></div>
+    </section>
+  </main>
 
-    <footer data-i18n="footer"></footer>
-</div>
+  <main id="result-screen" class="result-content" hidden>
+    <h1 class="result-title">Hasil Latihan</h1>
+    <section class="result-box"><table><tbody><tr><th scope="row">NAMA TES</th><td id="result-exam"></td></tr><tr><th scope="row">KODE TES</th><td id="result-code"></td></tr></tbody></table></section>
+    <fieldset class="result-box"><legend>Informasi Peserta</legend><table><tbody id="result-rows"></tbody></table></fieldset>
+    <p id="result-message" class="result-message" role="status"></p>
+    <div class="result-actions"><button id="review-button" class="blue-button" type="button" aria-expanded="false" aria-controls="review-list">Lihat Pembahasan</button><button id="restart-button" class="secondary-button" type="button">Latihan Baru</button></div>
+    <section id="review-list" class="review-list" aria-label="Pembahasan soal" hidden></section>
+  </main>
 
-<script>
-    // ── i18n: every piece of copy in both languages ────────────────────────
-    const I18N = {
-        en: {
-            title:      "Block Chess — Download for Android",
-            tagline:    "You vs the bot — or your friends. Take turns, score big.",
-            dl:         "⬇ Download for Android",
-            dl_small:   "free · .apk · no account needed",
-            dl_meta:    "Android 7.0+ · works fully offline · English & Bahasa Indonesia",
-            h_features: "What you get",
-            f1_t: "One board, two players",
-            f1_p: "Take turns placing your 3 pieces on a shared 8×8 board. Complete rows or columns to score — first to <em>100</em> wins. If you can't place a piece, the game ends.",
-            f2_t: "Climb the ranks",
-            f2_p: "Win matches to earn stars and rise from <em>Bronze</em> to <em>Legend</em>. The bot grows stronger as you climb — seven strength levels keep it a fair fight.",
-            f3_t: "Play with friends over Wi-Fi",
-            f3_p: "No servers, no sign-up: devices on the same network find each other automatically. Pick an opponent, send a challenge, play instantly.",
-            f4_t: "Chess clock in PvP",
-            f4_p: "The challenger picks the pace — <em>3</em>, <em>5</em> or <em>10</em> minute games. Your clock only runs on your turn; run out of time and the match is lost.",
-            f5_t: "Combos and streaks",
-            f5_p: "Clear lines on back-to-back turns to build a combo streak for bonus points — one big multi-line clear can swing the whole match.",
-            h_install: "How to install",
-            s1: "<b>Download</b> the APK with the button above.",
-            s2: "Open the file. If Android asks, allow <b>“Install unknown apps”</b> for your browser — the APK comes straight from this page, not a store.",
-            s3: "Tap <b>Install</b>, open Block Chess, and play. No account, no permissions beyond local Wi-Fi for friend matches.",
-            footer: "Block Chess · made with Godot Engine · your progress is saved on your device",
-        },
-        id: {
-            title:      "Block Chess — Unduh untuk Android",
-            tagline:    "Kamu vs bot — atau temanmu. Main bergiliran, raih skor tertinggi.",
-            dl:         "⬇ Unduh untuk Android",
-            dl_small:   "gratis · .apk · tanpa akun",
-            dl_meta:    "Android 7.0+ · sepenuhnya offline · English & Bahasa Indonesia",
-            h_features: "Apa yang kamu dapat",
-            f1_t: "Satu papan, dua pemain",
-            f1_p: "Secara bergiliran tempatkan 3 balokmu di papan 8×8 bersama. Penuhi baris atau kolom untuk meraih skor — yang pertama mencapai <em>100</em> menang. Jika tidak bisa menempatkan balok, permainan berakhir.",
-            f2_t: "Naiki peringkat",
-            f2_p: "Menangkan pertandingan untuk meraih bintang dan naik dari <em>Bronze</em> ke <em>Legend</em>. Bot semakin kuat seiring peringkatmu — tujuh tingkat kekuatan menjaga permainan tetap seimbang.",
-            f3_t: "Main dengan teman lewat Wi-Fi",
-            f3_p: "Tanpa server, tanpa daftar: perangkat di jaringan yang sama saling menemukan secara otomatis. Pilih lawan, kirim tantangan, langsung main.",
-            f4_t: "Jam catur di PvP",
-            f4_p: "Penantang memilih tempo — permainan <em>3</em>, <em>5</em>, atau <em>10</em> menit. Jammu hanya berjalan di giliranmu; kehabisan waktu berarti kalah.",
-            f5_t: "Kombo dan rentetan",
-            f5_p: "Bersihkan garis di giliran berturut-turut untuk membangun rentetan kombo dan poin bonus — satu pembersihan multi-garis bisa membalikkan pertandingan.",
-            h_install: "Cara memasang",
-            s1: "<b>Unduh</b> APK dengan tombol di atas.",
-            s2: "Buka berkasnya. Jika Android bertanya, izinkan <b>“Pasang aplikasi tak dikenal”</b> untuk browsermu — APK ini langsung dari halaman ini, bukan dari toko aplikasi.",
-            s3: "Ketuk <b>Pasang</b>, buka Block Chess, dan main. Tanpa akun, tanpa izin selain Wi-Fi lokal untuk main dengan teman.",
-            footer: "Block Chess · dibuat dengan Godot Engine · progresmu tersimpan di perangkatmu",
-        },
-    };
-
-    function setLang(lang) {
-        if (!(lang in I18N)) lang = 'en';
-        const t = I18N[lang];
-        document.documentElement.lang = lang;
-        document.title = t.title;
-        document.querySelectorAll('[data-i18n]').forEach(el => {
-            el.innerHTML = t[el.dataset.i18n] ?? '';
-        });
-        document.getElementById('lang-en').classList.toggle('active', lang === 'en');
-        document.getElementById('lang-id').classList.toggle('active', lang === 'id');
-        try { localStorage.setItem('lang', lang); } catch (_) {}
-    }
-
-    // Saved choice wins; otherwise follow the device language (like the app).
-    let lang = null;
-    try { lang = localStorage.getItem('lang'); } catch (_) {}
-    if (!lang) lang = (navigator.language || '').toLowerCase().startsWith('id') ? 'id' : 'en';
-    setLang(lang);
-
-    // ── a plausible mid-game position on the little hero board ─────────────
-    const COLORS = ['#f4b942','#6fb7ff','#4ecb8d','#ff6b6b','#7c5cfc','#ff9f43','#2bd6c6','#ff6bcb'];
-    const FILL = {  // "r,c": colorIndex
-        "0,1":1,"0,2":1,"1,1":2,"2,5":0,"2,6":0,"3,0":3,"3,6":0,
-        "4,2":4,"4,3":4,"5,3":6,"5,7":2,"6,0":5,"6,1":5,"6,4":7,"7,4":7,"7,5":3
-    };
-    const board = document.getElementById('board');
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
-        const d = document.createElement('div');
-        d.className = 'c';
-        const key = r + ',' + c;
-        if (key in FILL) { d.classList.add('on'); d.style.background = COLORS[FILL[key]]; }
-        board.appendChild(d);
-    }
-</script>
+  <footer id="footer">Simulasi mandiri · Versi statis · Progres tersimpan di browser ini</footer>
+  <dialog id="image-dialog" class="image-dialog" aria-labelledby="image-title">
+    <h2 id="image-title">Gambar soal</h2>
+    <p class="secondary">Waktu ujian tetap berjalan. Geser gambar jika ukurannya melebihi layar.</p>
+    <div id="image-preview" class="image-preview"></div>
+    <form method="dialog" class="dialog-actions"><button class="blue-button" autofocus>Tutup gambar</button></form>
+  </dialog>
+  <dialog id="finish-dialog" aria-labelledby="finish-title" aria-describedby="finish-description">
+    <h2 id="finish-title">Akhiri sesi sekarang?</h2><p class="confirm-question">Periksa kembali jawaban Anda sebelum mengakhiri ujian.</p>
+    <p id="finish-description">Sesi akan ditutup dan hasil ditampilkan. Hanya jawaban yang sudah disimpan yang dinilai; soal kosong bernilai 0. Setelah sesi diakhiri, jawaban tidak dapat diubah.</p>
+    <p id="dialog-unsaved" class="unanswered-stat" hidden>Pilihan pada soal ini belum disimpan dan akan diabaikan. Kembali ke soal untuk menyimpannya terlebih dahulu.</p>
+    <p class="unanswered-stat">SOAL BELUM DISIMPAN : <strong id="dialog-unanswered">0</strong></p>
+    <div class="dialog-actions"><button id="cancel-finish" class="secondary-button" type="button">Tidak, kembali ke soal</button><button id="confirm-finish" class="blue-button" type="button">Ya, akhiri sesi</button></div>
+  </dialog>
 </body>
 </html>
