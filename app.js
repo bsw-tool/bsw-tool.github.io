@@ -35,6 +35,8 @@ let draft = null;
 let navigationVisible = false;
 let busy = false;
 let localDeadline = 0;
+let questionStarted = null;
+let spentMs = [];
 let lastExpiryCheck = -Infinity;
 let participantName = 'PESERTA LATIHAN';
 let pendingId = null;
@@ -45,9 +47,19 @@ function readStored() {
 }
 function persist() {
   try {
-    if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify({ id: session.id, current, name: participantName }));
+    if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify({ id: session.id, current, name: participantName, spentMs }));
     else localStorage.removeItem(STORAGE_KEY);
   } catch { /* Practice remains usable when browser storage is disabled. */ }
+}
+// Accumulate visits locally. Only saving an answer commits its duration to the results.
+function pauseQuestion() {
+  if (questionStarted === null) return;
+  spentMs[current] += Math.max(0, Math.min(performance.now(), localDeadline) - questionStarted);
+  questionStarted = null;
+}
+function resumeQuestion() {
+  if (questionStarted !== null || !session || session.finished || busy || document.hidden || $('finish-dialog').open) return;
+  questionStarted = performance.now();
 }
 function text(id, value) { $(id).textContent = value; }
 function element(tag, content, className) {
@@ -129,6 +141,7 @@ function syncButtons() {
 }
 async function runAction(action) {
   if (busy) return;
+  pauseQuestion();
   busy = true;
   syncButtons();
   clearError();
@@ -153,12 +166,47 @@ async function runAction(action) {
   } finally {
     busy = false;
     syncButtons();
+    resumeQuestion();
   }
+}
+function requestEntry(onSuccess) {
+  const input = $('entry-answer');
+  let code = '';
+  function refresh(failed = false) {
+    const previous = code;
+    do {
+      // Drawing without replacement prevents a code that reads the same both ways.
+      const pool = [...'0123456789'];
+      const bytes = crypto.getRandomValues(new Uint8Array(6));
+      code = Array.from(bytes, byte => pool.splice(byte % pool.length, 1)[0]).join('');
+    } while (code === previous);
+    text('entry-code', code);
+    input.value = '';
+    input.setAttribute('aria-invalid', String(failed));
+    text('entry-error', failed ? 'Kode salah. Coba lagi dengan kode baru.' : '');
+  }
+  $('entry-refresh').addEventListener('click', () => {
+    refresh();
+    input.focus();
+  });
+  $('entry-form').addEventListener('submit', event => {
+    event.preventDefault();
+    if (input.value !== [...code].reverse().join('')) {
+      refresh(true);
+      input.focus();
+      return;
+    }
+    input.value = '';
+    $('entry-controls').disabled = true;
+    onSuccess();
+  });
+  refresh();
+  $('entry-controls').disabled = false;
 }
 function showScreen(screen) {
   if (screen !== document.body.dataset.screen && $('image-dialog').open) $('image-dialog').close();
   document.body.dataset.screen = screen;
-  for (const name of ['setup', 'exam', 'result']) $(`${name}-screen`).hidden = name !== screen;
+  for (const name of ['entry', 'setup', 'exam', 'result']) $(`${name}-screen`).hidden = name !== screen;
   $('exam-status').hidden = screen !== 'exam';
   text('header-subtitle', screen === 'setup' ? 'Latihan TIU otomatis dan paket SKD' : `Peserta: ${participantName}`);
 }
@@ -172,7 +220,14 @@ function acceptSnapshot(data, preserveDraft = false) {
   current = Math.min(Math.max(current, 0), session.questions.length - 1);
   localDeadline = performance.now() + Math.max(0, data.deadline - data.server_now) * 1000;
   draft = keepDraft ? oldDraft : session.answers[current].choice;
-  if (newSession) restoreSettings(data.settings);
+  if (newSession) {
+    const stored = readStored();
+    spentMs = data.answers.map((answer, i) => {
+      const previous = stored.id === data.id ? stored.spentMs?.[i] : null;
+      return Math.max(answer.duration_ms ?? 0, Number.isFinite(previous) ? previous : 0);
+    });
+    restoreSettings(data.settings);
+  }
   persist();
   if (session.finished) renderResults();
   else renderExam();
@@ -359,11 +414,13 @@ function focusQuestion() {
 }
 function goTo(index, message = '') {
   if (!session || session.finished || busy) return;
+  pauseQuestion();
   const discarded = isDirty();
   current = index;
   draft = session.answers[index].choice;
   persist();
   renderExam();
+  resumeQuestion();
   setStatus(message || (discarded ? 'Perubahan pilihan sebelumnya tidak disimpan.' : ''), discarded);
   focusQuestion();
 }
@@ -384,11 +441,16 @@ function tick() {
     });
   }
 }
+function durationText(ms) {
+  return (ms / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' detik';
+}
 function renderResults() {
   if ($('image-dialog').open) $('image-dialog').close();
   if ($('finish-dialog').open) $('finish-dialog').close();
   showScreen('result');
   const result = session.result;
+  const timed = session.answers.filter(a => a.choice !== null && Number.isFinite(a.duration_ms));
+  const totalMs = timed.reduce((sum, a) => sum + a.duration_ms, 0);
   text('result-exam', exam.title);
   text('result-code', exam.id);
   const rows = [
@@ -396,6 +458,7 @@ function renderResults() {
     ...result.sections.filter((section) => section.count > 0).map((section) => [section.section, `${section.score} / ${section.max_score}`]),
     ['SOAL DIJAWAB', `${result.answered} / ${session.questions.length}`],
     ['WAKTU PENGERJAAN', `${Math.floor(result.elapsed_seconds / 60)} menit ${result.elapsed_seconds % 60} detik`],
+    ['RATA-RATA WAKTU MENJAWAB', timed.length ? `${durationText(totalMs / timed.length)} per soal` : '—'],
     ['Total Nilai', `${result.score} / ${result.max_score}`],
   ];
   $('result-rows').replaceChildren(...rows.map(([label, value]) => {
@@ -408,7 +471,9 @@ function renderResults() {
   $('review-list').replaceChildren(...result.reviews.map((review, index) => {
     const question = session.questions[index];
     const details = element('details');
-    details.append(element('summary', `${index + 1}. ${question.section} — ${question.topic} · ${review.points}/5`));
+    const ms = session.answers[index].duration_ms;
+    const timing = review.choice === null ? 'Tidak dijawab' : Number.isFinite(ms) ? durationText(ms) : 'Waktu tidak tercatat';
+    details.append(element('summary', `${index + 1}. ${question.section} — ${question.topic} · ${review.points}/5 · ${timing}`));
     if (!question.prompt_image?.contains_text) details.append(element('p', promptText(question)));
     appendImage(details, question.prompt_image);
     if (question.prompt_image?.contains_text) appendAlternative(details, question.prompt);
@@ -495,7 +560,9 @@ $('save-next').addEventListener('click', () => {
   }
   runAction(async () => {
     const index = current;
-    const data = await api(sessionPath('/answer'), 'PUT', { question_id: session.questions[index].id, choice: draft, flagged: false });
+    const data = await api(sessionPath('/answer'), 'PUT', {
+      question_id: session.questions[index].id, choice: draft, flagged: false, duration_ms: Math.round(spentMs[index]),
+    });
     current = nextQuestion();
     acceptSnapshot(data);
     setStatus(`Jawaban soal ${index + 1} tersimpan.${answeredCount() === session.questions.length ? ' Semua soal sudah dijawab. Anda dapat memilih Akhiri Sesi.' : ''}`);
@@ -508,8 +575,10 @@ $('finish-button').addEventListener('click', () => {
   text('dialog-unanswered', session.questions.length - answeredCount());
   $('dialog-unsaved').hidden = !isDirty();
   $('finish-dialog').showModal();
+  pauseQuestion();
   $('cancel-finish').focus();
 });
+$('finish-dialog').addEventListener('close', resumeQuestion);
 $('cancel-finish').addEventListener('click', () => $('finish-dialog').close());
 $('confirm-finish').addEventListener('click', () => runAction(async () => {
   acceptSnapshot(await api(sessionPath('/finish'), 'POST'));
@@ -529,11 +598,22 @@ $('restart-button').addEventListener('click', () => {
   $('start-button').focus();
 });
 $('retry').addEventListener('click', loadPage);
+function suspendQuestion() {
+  if (!session || session.finished) return;
+  pauseQuestion();
+  persist();
+}
+window.addEventListener('pagehide', suspendQuestion);
+window.addEventListener('pageshow', resumeQuestion);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && session && !session.finished && !busy) runAction(async () => acceptSnapshot(await api(sessionPath()), true));
+  if (document.hidden) suspendQuestion();
+  else if (session && !session.finished && !busy) runAction(async () => acceptSnapshot(await api(sessionPath()), true));
 });
 window.addEventListener('beforeunload', (event) => {
   if (isDirty()) { event.preventDefault(); event.returnValue = ''; }
 });
-setInterval(tick, 250);
-loadPage();
+requestEntry(() => {
+  showScreen('setup');
+  setInterval(tick, 250);
+  loadPage();
+});

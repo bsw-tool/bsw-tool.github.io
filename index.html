@@ -8,9 +8,34 @@
   <link rel="stylesheet" href="./app.css">
   <script type="module" src="./static-bootstrap.mjs"></script>
 </head>
-<body data-screen="setup">
+<body data-screen="entry">
   <noscript><p class="notice">Aktifkan JavaScript untuk menggunakan simulasi CAT.</p></noscript>
   <div id="connection-error" class="notice error" role="alert" hidden><span id="error-message"></span> <button id="retry" type="button">Coba lagi</button></div>
+  <main id="entry-screen">
+    <form id="entry-form" autocomplete="off" aria-labelledby="entry-title">
+      <p class="entry-brand">
+        <svg width="22" height="24" viewBox="0 0 22 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path d="M11 2 20 5v6c0 5-4 9-9 11-5-2-9-6-9-11V5Z"/><path d="m7 12 3 3 5-6"/>
+        </svg>
+        Simulasi CAT CPNS
+      </p>
+      <h1 id="entry-title">Verifikasi akses</h1>
+      <fieldset id="entry-controls" disabled>
+        <div class="entry-challenge">
+          <span id="entry-code" aria-live="polite" aria-atomic="true">······</span>
+          <button type="button" id="entry-refresh" class="secondary-button" aria-label="Ganti kode" title="Ganti kode">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/>
+            </svg>
+          </button>
+        </div>
+        <label for="entry-answer">Masukkan kode verifikasi</label>
+        <input id="entry-answer" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="6 digit" required aria-describedby="entry-error">
+        <p id="entry-error" role="alert"></p>
+        <button class="blue-button" type="submit">Lanjutkan</button>
+      </fieldset>
+    </form>
+  </main>
   <header class="cat-header">
     <div class="exam-heading"><p class="app-title">Simulasi CAT SKD CPNS</p><p id="header-subtitle">Latihan TWK, TIU, dan TKP</p></div>
     <div id="exam-status" class="exam-status" aria-label="Informasi ujian" hidden>
@@ -19,7 +44,7 @@
     </div>
   </header>
 
-  <main id="setup-screen">
+  <main id="setup-screen" hidden>
     <nav class="setup-tabs" aria-label="Persiapan ujian">
       <button id="tab-start" type="button" aria-pressed="true">Awal</button>
       <button id="tab-rules" type="button" aria-pressed="false">Peraturan dan Tata Cara</button>

@@ -75,7 +75,7 @@ export function createApi({ manifest, load, store, now = () => Math.floor(Date.n
       }
       const time = now();
       const record = { id: uuid(), settings, exam, started_at: time, deadline: time + exam.duration_seconds, finished_at: null,
-        answers: exam.questions.map(() => ({ choice: null, flagged: false })) };
+        answers: exam.questions.map(() => ({ choice: null, flagged: false, duration_ms: null })) };
       await store.create(record);
       return view(record, time);
     }
@@ -92,7 +92,9 @@ export function createApi({ manifest, load, store, now = () => Math.floor(Date.n
         else {
           const index = record.exam.questions.findIndex(q => q.id === body?.question_id);
           if (index < 0 || !(body.choice === null || integer(body.choice, 0, 4)) || typeof body.flagged !== 'boolean') fail(400, 'Jawaban tidak valid.');
-          record.answers[index] = { choice: body.choice, flagged: body.flagged };
+          if (body.duration_ms != null && !integer(body.duration_ms, 0, 0xffffffff)) fail(400, 'Durasi jawaban tidak valid.');
+          record.answers[index] = { choice: body.choice, flagged: body.flagged,
+            duration_ms: body.choice === null ? null : body.duration_ms ?? null };
         }
       }
       return record;

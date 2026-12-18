@@ -22,6 +22,47 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .icon { display: inline-block; width: 13px; height: 13px; flex: 0 0 auto; }
 .light-icon { filter: brightness(0) invert(1); }
+body[data-screen=entry] :is(.cat-header, #footer, #offline-licenses) { display: none; }
+#entry-screen {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 20px;
+  background: linear-gradient(145deg, #edf3ff, #f7f6fc 60%, #f0ebfa);
+}
+#entry-form {
+  width: min(100%, 390px);
+  min-width: 0;
+  padding: clamp(20px, 6vw, 34px);
+  border: 1px solid #dfe4f1;
+  border-radius: 16px;
+  background: white;
+  color: #222d47;
+  box-shadow: 0 12px 36px #323e7d12;
+}
+.entry-brand { display: flex; align-items: center; gap: 8px; margin: 0; color: #5654b9; font-weight: 600; }
+#entry-title { margin: 18px 0 22px; font-size: 26px; }
+#entry-controls { padding: 0; border: 0; min-width: 0; margin: 0; }
+.entry-challenge { display: flex; align-items: stretch; gap: 10px; margin-bottom: 22px; }
+#entry-code {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 0 12px .2em;
+  text-align: center;
+  font: bold italic clamp(22px, 7vw, 32px)/1.2 monospace;
+  letter-spacing: .2em;
+  border: 1px solid #d9dff1;
+  border-radius: 8px;
+  background: repeating-linear-gradient(125deg, #e2e7f6 0 1px, transparent 1px 8px), #f2f5fc;
+}
+#entry-refresh { width: 50px; color: #5654b9; border-radius: 8px; }
+#entry-form label { display: block; margin-bottom: 8px; font-weight: 500; }
+#entry-answer { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #bbc4d7; border-radius: 7px; }
+#entry-answer[aria-invalid=true] { border-color: #be3535; }
+#entry-error { min-height: 18px; line-height: 18px; margin: 6px 0 10px; color: #ae2828; font-size: 13px; }
+#entry-form .blue-button { width: 100%; min-height: 44px; background: #514fb8; border-color: #514fb8; font-weight: 600; border-radius: 7px; }
+#entry-form .blue-button:hover { background: #403f99; }
 .cat-header {
   display: flex;
   align-items: center;
