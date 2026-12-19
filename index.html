@@ -6,6 +6,9 @@
   <meta name="description" content="Latihan CAT CPNS dengan soal TWK, TIU, dan TKP serta tampilan simulasi yang mudah digunakan.">
   <title>Simulasi CAT CPNS</title>
   <link rel="stylesheet" href="./app.css">
+  <link rel="stylesheet" href="./arithmetic-drill.css">
+  <script src="./arithmetic-engine.js" defer></script>
+  <script src="./arithmetic-drill.js" defer></script>
   <script type="module" src="./static-bootstrap.mjs"></script>
 </head>
 <body data-screen="entry">
@@ -34,6 +37,7 @@
         <p id="entry-error" role="alert"></p>
         <button class="blue-button" type="submit">Lanjutkan</button>
       </fieldset>
+      <div class="arithmetic-entry"><button type="button" class="secondary-button" data-open-arithmetic>Drill hitung · Time attack</button><small>Latihan + − × ÷ dengan durasi sendiri dan statistik perkembangan.</small></div>
     </form>
   </main>
   <header class="cat-header">
@@ -50,6 +54,7 @@
       <button id="tab-rules" type="button" aria-pressed="false">Peraturan dan Tata Cara</button>
     </nav>
     <div id="setup-content" class="setup-content">
+      <aside class="arithmetic-setup"><span><strong>Latih kecepatan berhitung</strong><br>Mode mandiri dengan jawaban ketik dan statistik.</span><button type="button" class="secondary-button" data-open-arithmetic>Buka drill hitung</button></aside>
       <fieldset><legend>Informasi Ujian</legend>
         <dl class="details"><dt>Nama Tes</dt><dd id="exam-title">Memuat latihan…</dd><dt>Kode Tes</dt><dd id="exam-code">—</dd><dt>Jumlah Soal</dt><dd id="exam-details">—</dd></dl>
         <p id="exam-description" class="description"></p>

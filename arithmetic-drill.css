@@ -1,0 +1,104 @@
+html.ad-open { overflow: hidden; }
+.arithmetic-entry { margin: 22px 0 0; padding-top: 18px; border-top: 1px solid #dbe3ee; text-align: center; }
+.arithmetic-entry button { width: 100%; }
+.arithmetic-entry small { display: block; margin-top: 9px; color: #52627b; line-height: 1.5; }
+.arithmetic-setup { margin: 16px 0; padding: 16px; border: 1px solid #c7d8ee; border-radius: 10px; background: #f4f8ff; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+#arithmetic-drill { --ad-blue: #2354c7; --ad-ink: #172d49; --ad-muted: #51647d; position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #f4f7fc; color: var(--ad-ink); overflow-y: auto; font: 16px/1.5 Roboto, system-ui, sans-serif; }
+#arithmetic-drill::backdrop { background: #f4f7fc; }
+#arithmetic-drill *, #arithmetic-drill *::before, #arithmetic-drill *::after { box-sizing: border-box; }
+#arithmetic-drill [hidden] { display: none !important; }
+#arithmetic-drill .ad-shell { max-width: 860px; margin: auto; padding: 0 24px 40px; }
+#arithmetic-drill .ad-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 24px 0; border-bottom: 1px solid #dbe3ee; }
+#arithmetic-drill .ad-brand { color: var(--ad-blue); font-size: 19px; white-space: nowrap; }
+#arithmetic-drill .ad-intro { padding: 28px 0 8px; }
+#arithmetic-drill h1 { font-size: clamp(28px, 5vw, 40px); margin: 4px 0 8px; line-height: 1.2; }
+#arithmetic-drill h2 { margin: 22px 0 12px; font-size: 25px; }
+#arithmetic-drill h3 { font-size: 17px; }
+#arithmetic-drill p { margin: 10px 0; }
+#arithmetic-drill .ad-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .13em; color: var(--ad-muted); }
+#arithmetic-drill button, #arithmetic-drill input, #arithmetic-drill select { font: inherit; }
+#arithmetic-drill button { min-height: 44px; padding: 9px 16px; border: 1px solid #c7d4e5; border-radius: 8px; background: white; color: var(--ad-ink); cursor: pointer; line-height: 1.3; }
+#arithmetic-drill button:hover { background: #e9f0ff; }
+#arithmetic-drill :focus-visible { outline: 3px solid #eeab35; outline-offset: 3px; }
+#arithmetic-drill button:disabled { opacity: .5; cursor: default; }
+#arithmetic-drill .ad-primary { background: var(--ad-blue); border-color: var(--ad-blue); color: white; font-weight: 700; }
+#arithmetic-drill .ad-primary:hover { background: #173e9e; }
+#arithmetic-drill .ad-text-button { border-color: transparent; background: transparent; color: var(--ad-blue); }
+#arithmetic-drill .ad-tabs { display: flex; gap: 8px; margin: 18px 0 24px; }
+#arithmetic-drill .ad-tabs button { flex: 1; }
+#arithmetic-drill .ad-tabs [aria-pressed=true] { background: #e3ecff; color: #163c94; border-color: #91afea; font-weight: 700; }
+#arithmetic-drill fieldset { min-width: 0; margin: 0 0 18px; padding: 18px; border: 1px solid #d3ddeb; border-radius: 12px; background: white; }
+#arithmetic-drill legend { padding: 0 7px; font-weight: 700; font-size: 15px; }
+#arithmetic-drill .ad-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+#arithmetic-drill .ad-columns > * { min-width: 0; }
+#arithmetic-drill .ad-label { display: block; font-size: 14px; margin-bottom: 6px; }
+#arithmetic-drill input:not([type=checkbox]), #arithmetic-drill select { display: block; width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid #a8b9cf; border-radius: 7px; background: white; color: var(--ad-ink); }
+#arithmetic-drill input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ad-blue); }
+#arithmetic-drill .ad-range { display: flex; gap: 10px; margin-top: 12px; font-size: 13px; }
+#arithmetic-drill .ad-range label { min-width: 0; flex: 1; }
+#arithmetic-drill .ad-operations { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#arithmetic-drill .ad-operations label { display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid #d3ddeb; border-radius: 8px; padding: 10px 4px; cursor: pointer; }
+#arithmetic-drill .ad-operations label:has(:checked) { background: #edf3ff; border-color: #7398df; }
+#arithmetic-drill .ad-operations span { text-align: center; font-size: 25px; line-height: 1.2; }
+#arithmetic-drill .ad-operations small { display: block; font-size: 12px; }
+#arithmetic-drill .ad-check { display: flex; gap: 8px; align-items: flex-start; margin-top: 15px; font-size: 14px; }
+#arithmetic-drill .ad-check input { flex-shrink: 0; }
+#arithmetic-drill .ad-presets { display: flex; gap: 6px; margin: 8px 0; }
+#arithmetic-drill .ad-presets button { padding: 6px 10px; font-size: 13px; }
+#arithmetic-drill .ad-muted, #arithmetic-drill small { color: var(--ad-muted); }
+#arithmetic-drill .ad-help { font-size: 14px; }
+#arithmetic-drill .ad-start { width: 100%; padding: 14px; font-size: 18px; }
+#arithmetic-drill .ad-error { color: #a4202d; font-size: 14px; }
+#arithmetic-drill .ad-error:empty { display: none; }
+#arithmetic-drill .ad-notice { border: 1px solid #c4d4ee; background: #eaf1ff; border-radius: 8px; padding: 12px 16px; font-size: 14px; }
+#arithmetic-drill #ad-play { max-width: 500px; margin: auto; }
+#arithmetic-drill .ad-live { display: grid; grid-template-columns: 1.4fr 1fr 1fr; text-align: center; gap: 8px; }
+#arithmetic-drill .ad-live span { display: block; color: var(--ad-muted); font-size: 13px; }
+#arithmetic-drill .ad-live strong, #arithmetic-drill .ad-live output { display: block; font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#arithmetic-drill .ad-urgent { color: #ad2139; }
+#arithmetic-drill #ad-time-progress { display: block; width: 100%; height: 6px; margin: 12px 0 20px; accent-color: var(--ad-blue); }
+#arithmetic-drill #ad-question { display: block; text-align: center; font-size: clamp(32px, 7vw, 48px); font-weight: 700; margin: 10px 0 16px; font-variant-numeric: tabular-nums; }
+#arithmetic-drill #ad-answer { text-align: center; font-size: 28px; height: 60px; border: 2px solid #7398df; }
+#arithmetic-drill .ad-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+#arithmetic-drill .ad-keypad button { font-size: 23px; min-height: 48px; touch-action: manipulation; }
+#arithmetic-drill .ad-keypad .ad-submit { grid-column: span 2; font-size: 18px; }
+#arithmetic-drill .ad-feedback { min-height: 48px; text-align: center; font-size: 14px; padding: 8px; }
+#arithmetic-drill .ad-good { color: #19683f; }
+#arithmetic-drill .ad-correction { color: #9a3d12; }
+#arithmetic-drill .ad-play-actions, #arithmetic-drill .ad-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+#arithmetic-drill .ad-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 20px 0; }
+#arithmetic-drill .ad-card { padding: 16px; background: white; border: 1px solid #d3ddeb; border-radius: 10px; }
+#arithmetic-drill .ad-card span { display: block; font-size: 13px; color: var(--ad-muted); }
+#arithmetic-drill .ad-card strong { font-size: 26px; font-variant-numeric: tabular-nums; }
+#arithmetic-drill table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 14px; }
+#arithmetic-drill caption { font-weight: 700; text-align: left; margin-bottom: 10px; }
+#arithmetic-drill th, #arithmetic-drill td { padding: 10px 6px; text-align: left; border-bottom: 1px solid #d3ddeb; background: transparent; color: var(--ad-ink); }
+#arithmetic-drill th { font-size: 12px; }
+#arithmetic-drill details { margin: 20px 0; font-size: 14px; }
+#arithmetic-drill summary { cursor: pointer; }
+#arithmetic-drill #ad-mistake-list { padding-left: 22px; line-height: 1.8; }
+#arithmetic-drill .ad-history-row { padding: 16px 0; border-bottom: 1px solid #d3ddeb; }
+#arithmetic-drill .ad-history-row h3 { margin: 0; }
+#arithmetic-drill .ad-history-row p { font-size: 14px; }
+#arithmetic-drill .ad-trend { display: flex; gap: 5px; padding: 12px 0; justify-content: space-around; border-bottom: 1px solid #c7d4e5; }
+#arithmetic-drill .ad-bar-column { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; }
+#arithmetic-drill .ad-bar { writing-mode: vertical-lr; direction: rtl; height: 110px; width: 18px; accent-color: var(--ad-blue); }
+@media (max-width: 540px) {
+  #arithmetic-drill .ad-shell { padding: 0 14px 24px; }
+  #arithmetic-drill .ad-header { padding: 12px 0; }
+  #arithmetic-drill .ad-header button { font-size: 13px; padding: 6px 8px; }
+  #arithmetic-drill .ad-intro { padding: 18px 0 0; }
+  #arithmetic-drill .ad-intro > p:last-child { font-size: 14px; }
+  #arithmetic-drill .ad-columns { grid-template-columns: 1fr; gap: 0; }
+  #arithmetic-drill fieldset .ad-columns { gap: 16px; }
+  #arithmetic-drill fieldset { padding: 14px; }
+  #arithmetic-drill .ad-operations label { flex-direction: column; gap: 5px; }
+  #arithmetic-drill .ad-tabs { margin: 14px 0 18px; }
+  #arithmetic-drill .ad-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #arithmetic-drill .ad-card { padding: 12px; }
+  #arithmetic-drill .ad-keypad { gap: 6px; margin-top: 12px; }
+  #arithmetic-drill:has(#ad-play:not([hidden])) .ad-intro { display: none; }
+  #arithmetic-drill:has(#ad-play:not([hidden])) .ad-tabs { display: none; }
+  #arithmetic-drill #ad-play { padding-top: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { #arithmetic-drill * { scroll-behavior: auto; } }
