@@ -616,4 +616,5 @@ requestEntry(() => {
   showScreen('setup');
   setInterval(tick, 250);
   loadPage();
+  initArithmeticDrill();
 });

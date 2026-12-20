@@ -1,4 +1,4 @@
-(function () {
+function initArithmeticDrill() {
   'use strict';
   const E = globalThis.ArithmeticDrill;
   const key = `cpns.arithmetic.v1:${location.pathname}`;
@@ -97,7 +97,7 @@
       const c = readSettings(), p = E.pools(c);
       settings = c;
       text('config-error', '');
-      text('pool-info', `${Object.values(p).reduce((n, pairs) => n + pairs.length, 0).toLocaleString('id-ID')} pasangan soal tersedia. Operasi dicampur merata; pasangan diacak ulang setelah habis.`);
+      text('pool-info', `${Object.values(p).reduce((n, pairs) => n + pairs.length, 0).toLocaleString('id-ID')} pasangan soal tersedia. Operasi bergiliran dan hasil dibuat bervariasi. Pasangan diacak ulang setelah habis.`);
       persist();
     } catch (error) { text('config-error', error.message); text('pool-info', ''); }
   }
@@ -253,7 +253,7 @@
   $('stats-filter').addEventListener('change', renderStats);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && session && !session.state.finished) renderLive(); });
   window.addEventListener('pagehide', persist);
-  document.querySelectorAll('[data-open-arithmetic]').forEach(button => button.addEventListener('click', open));
+  document.querySelector('[data-open-arithmetic]').addEventListener('click', open);
   fillSettings();
   if (session) { if (session.tick()) { root.showModal(); document.documentElement.classList.add('ad-open'); finish(); } else open(); }
-})();
+}

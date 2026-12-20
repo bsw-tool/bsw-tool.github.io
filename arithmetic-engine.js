@@ -18,7 +18,20 @@
     if (op === '*') return a * b * 100;
     return b ? a * 100 / b : NaN;
   }
-  function pools(c) {
+  // Preserve doubles and squares. For custom ranges, relax the exclusions
+  // only as far as necessary to keep each requested operation playable.
+  function practicePairs(pairs, op) {
+    const distinct = op === '/' || op === '-' ? pairs.filter(([a, b]) => a !== b) : pairs;
+    if (!distinct.length) return pairs;
+    const varied = list => list.some(pair => answer(...pair, op) !== answer(...list[0], op));
+    const nonzero = distinct.filter(([a, b]) => a && b);
+    if (op === '*' || op === '/') {
+      const useful = nonzero.filter(([a, b]) => b > 1 && (op === '/' || a > 1));
+      if (varied(useful)) return useful;
+    }
+    return varied(nonzero) ? nonzero : distinct;
+  }
+  function pools(c, version = 2) {
     const result = {};
     for (const op of c.operations) {
       const pairs = [];
@@ -30,7 +43,7 @@
         }
       }
       if (!pairs.length) throw new Error(`Tidak ada soal ${SYMBOLS[op]} untuk rentang ini. ${op === '/' ? 'Ubah rentang atau pilih pembagian desimal.' : 'Ubah rentang atau izinkan hasil negatif.'}`);
-      result[op] = pairs;
+      result[op] = version === 1 ? pairs : practicePairs(pairs, op);
     }
     return result;
   }
@@ -48,6 +61,48 @@
       [values[i], values[j]] = [values[j], values[i]];
     }
     return values;
+  }
+  // Shuffle pairs within each exact answer. Open with one of each answer
+  // when enough pairs remain to keep the rest of the deck interleaved.
+  function balancedOrder(pairs, op, rng) {
+    const groups = new Map();
+    for (const pair of pairs) {
+      const value = answer(...pair, op);
+      if (!groups.has(value)) groups.set(value, []);
+      groups.get(value).push(pair);
+    }
+    const buckets = shuffle([...groups.values()], rng);
+    for (const bucket of buckets) shuffle(bucket, rng);
+    let largest = Math.max(...buckets.map(bucket => bucket.length));
+    if (largest === 1) return buckets.flat();
+    const order = [];
+    if (pairs.length - buckets.length >= 2 * (largest - 1)) {
+      for (const bucket of buckets) order.push(bucket.pop());
+      largest--;
+    }
+    // Deal cyclically into as many rounds as the largest bucket. Each
+    // answer occurs at most once per round, even for very skewed pools.
+    const rounds = Array.from({ length: largest }, () => []);
+    let i = 0;
+    for (const bucket of buckets) {
+      for (const pair of bucket) rounds[i++ % largest].push(pair);
+    }
+    for (const round of shuffle(rounds, rng)) order.push(...shuffle(round, rng));
+    return order;
+  }
+  function remainingDeck(s, op, pairs, deck) {
+    const rng = { seed: deck.seed };
+    if (s.version === 1) return shuffle([...pairs], rng).slice(deck.cursor).reverse();
+    const order = balancedOrder(pairs, op, rng);
+    if (!deck.cursor) return order.reverse();
+    // A conflicting answer may have been deferred. Rebuild only the
+    // unused pairs, in their original order, using the saved attempts.
+    const used = new Set();
+    for (let i = s.attempts.length - 1; i >= 0 && used.size < deck.cursor; i--) {
+      const q = s.attempts[i];
+      if (q.op === op) used.add(q.a * 100 + q.b);
+    }
+    return order.filter(([a, b]) => !used.has(a * 100 + b)).reverse();
   }
   function freshSeed() {
     return root.crypto?.getRandomValues ? root.crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random() * 4294967296);
@@ -74,7 +129,7 @@
       const c = config(input);
       this.pools = pools(c);
       this.cache = {};
-      this.state = { version: 1, config: c, id: `${now}-${seed}-${freshSeed()}`, startedAt: now, deadline: now + c.duration * 1000, seed: seed >>> 0, decks: {}, bag: [], attempts: [], current: null, questionStarted: now, finished: false, endedAt: null };
+      this.state = { version: 2, config: c, id: `${now}-${seed}-${freshSeed()}`, startedAt: now, deadline: now + c.duration * 1000, seed: seed >>> 0, decks: {}, bag: [], attempts: [], current: null, questionStarted: now, finished: false, endedAt: null };
       this.next(now);
     }
     next(now) {
@@ -86,8 +141,17 @@
         deck = s.decks[op] = { seed: Math.floor(random(s) * 4294967296), cursor: 0 };
         delete this.cache[op];
       }
-      if (!this.cache[op]) this.cache[op] = shuffle(this.pools[op].map((_, i) => i), { seed: deck.seed });
-      const [a, b] = this.pools[op][this.cache[op][deck.cursor++]];
+      const pending = this.cache[op] ??= remainingDeck(s, op, this.pools[op], deck);
+      const previous = s.attempts.at(-1);
+      let index = pending.length - 1;
+      if (s.version === 2 && previous) {
+        // Also check across operation changes and reshuffles. Keep skipped
+        // pairs in place so a reload can recover the order from the seed.
+        while (index >= 0 && answer(...pending[index], op) === previous.expected) index--;
+        if (index < 0) index = pending.length - 1;
+      }
+      const [a, b] = pending.splice(index, 1)[0];
+      deck.cursor++;
       s.current = { a, b, op, id: s.attempts.length + 1 };
       s.questionStarted = now;
     }
@@ -120,13 +184,13 @@
     }
     snapshot() { return JSON.parse(JSON.stringify(this.state)); }
     static restore(saved) {
-      if (!saved || saved.version !== 1) throw new Error('Sesi tersimpan tidak valid.');
+      if (!saved || ![1, 2].includes(saved.version)) throw new Error('Sesi tersimpan tidak valid.');
       const s = JSON.parse(JSON.stringify(saved));
       s.config = config(s.config);
       const finite = n => Number.isFinite(n) && n >= 0;
       if (typeof s.id !== 'string' || !finite(s.startedAt) || s.deadline !== s.startedAt + s.config.duration * 1000 || !finite(s.questionStarted) || s.questionStarted < s.startedAt || s.questionStarted > s.deadline || !Number.isInteger(s.seed) || !Array.isArray(s.attempts) || s.attempts.length > 100000 || !Array.isArray(s.bag) || s.bag.length > s.config.operations.length || new Set(s.bag).size !== s.bag.length || s.bag.some(op => !s.config.operations.includes(op)) || typeof s.finished !== 'boolean' || (s.finished && (!finite(s.endedAt) || s.endedAt < s.startedAt || s.endedAt > s.deadline))) throw new Error('Sesi tersimpan rusak.');
       const instance = Object.create(Session.prototype);
-      instance.pools = pools(s.config);
+      instance.pools = pools(s.config, s.version);
       const validQ = q => q && s.config.operations.includes(q.op) && Number.isInteger(q.a) && Number.isInteger(q.b) && instance.pools[q.op].some(([a, b]) => a === q.a && b === q.b);
       if (!validQ(s.current) || s.current.id !== s.attempts.length + 1 || !s.decks) throw new Error('Soal tersimpan rusak.');
       for (const [op, deck] of Object.entries(s.decks)) {
