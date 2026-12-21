@@ -170,7 +170,13 @@ async function runAction(action) {
   }
 }
 function requestEntry(onSuccess) {
+  const key = STORAGE_KEY + '.verifiedAt';
+  const lifetime = 24 * 60 * 60 * 1000;
+  const screen = $('entry-screen');
   const input = $('entry-answer');
+  let verifiedInMemory = 0;
+  let timer;
+  let started = false;
   let code = '';
   function refresh(failed = false) {
     const previous = code;
@@ -185,12 +191,47 @@ function requestEntry(onSuccess) {
     input.setAttribute('aria-invalid', String(failed));
     text('entry-error', failed ? 'Kode salah. Coba lagi dengan kode baru.' : '');
   }
+  function checkEntry() {
+    clearTimeout(timer);
+    let verifiedAt = verifiedInMemory;
+    if (!verifiedAt) {
+      try { verifiedAt = Number(localStorage.getItem(key)); }
+      catch { /* Verification can still work for this tab. */ }
+    }
+    const age = Date.now() - verifiedAt;
+    if (Number.isSafeInteger(verifiedAt) && verifiedAt > 0 && age >= 0 && age < lifetime) {
+      timer = setTimeout(checkEntry, lifetime - age);
+      if (screen.open) screen.close();
+      if (!started) {
+        started = true;
+        onSuccess();
+      }
+      return;
+    }
+    verifiedInMemory = 0;
+    if (!screen.open) {
+      refresh();
+      $('entry-controls').disabled = false;
+      screen.showModal();
+    }
+  }
+  // Recheck after sleep or history navigation, when timers may have been suspended.
+  window.addEventListener('pageshow', checkEntry);
+  window.addEventListener('storage', event => {
+    if (event.key === key || event.key === null) {
+      verifiedInMemory = 0;
+      checkEntry();
+    }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkEntry(); });
+  screen.addEventListener('cancel', event => event.preventDefault());
   $('entry-refresh').addEventListener('click', () => {
     refresh();
     input.focus();
   });
   $('entry-form').addEventListener('submit', event => {
     event.preventDefault();
+    if (!screen.open) return;
     if (input.value !== [...code].reverse().join('')) {
       refresh(true);
       input.focus();
@@ -198,15 +239,17 @@ function requestEntry(onSuccess) {
     }
     input.value = '';
     $('entry-controls').disabled = true;
-    onSuccess();
+    const now = Date.now();
+    try { localStorage.setItem(key, String(now)); }
+    catch { verifiedInMemory = now; }
+    checkEntry();
   });
-  refresh();
-  $('entry-controls').disabled = false;
+  checkEntry();
 }
 function showScreen(screen) {
   if (screen !== document.body.dataset.screen && $('image-dialog').open) $('image-dialog').close();
   document.body.dataset.screen = screen;
-  for (const name of ['entry', 'setup', 'exam', 'result']) $(`${name}-screen`).hidden = name !== screen;
+  for (const name of ['setup', 'exam', 'result']) $(`${name}-screen`).hidden = name !== screen;
   $('exam-status').hidden = screen !== 'exam';
   text('header-subtitle', screen === 'setup' ? 'Latihan TIU otomatis dan paket SKD' : `Peserta: ${participantName}`);
 }

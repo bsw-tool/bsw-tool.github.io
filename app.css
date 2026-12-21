@@ -23,11 +23,17 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .icon { display: inline-block; width: 13px; height: 13px; flex: 0 0 auto; }
 .light-icon { filter: brightness(0) invert(1); }
 body[data-screen=entry] :is(.cat-header, #footer, #offline-licenses) { display: none; }
-#entry-screen {
+#entry-screen[open] {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
   display: grid;
   place-items: center;
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
   padding: 20px;
   background: linear-gradient(145deg, #edf3ff, #f7f6fc 60%, #f0ebfa);
 }
