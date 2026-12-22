@@ -16,6 +16,7 @@ const drillNames = { series: 'deret', calculation: 'hitungan', story: 'soal ceri
     equivalence: 'Kesetaraan operasi',
     estimation: 'Estimasi hasil hitung',
     semantic: 'Analogi dan argumentasi',
+    inductive: 'Penalaran induktif',
     routes: 'Rute dan jaringan',
     constraints: 'Susunan dan penjadwalan',
     logic: 'Logika verbal',
@@ -349,9 +350,10 @@ function renderMetadata() {
     text('exam-details', `${$('series-count').value || '—'} soal TIU · ${$('series-duration').value || '—'} menit`);
     const instruction = {
       comparison: 'Bandingkan P dan Q yang nilainya pasti. Pilih satu hubungan yang benar.',
-      sufficiency: 'Tentukan apakah pernyataan (1), (2), keduanya, atau tidak satu pun cukup untuk menjawab pertanyaan.',
+      sufficiency: 'Gunakan informasi awal, termasuk tabel jika ada. Uji (1) dan (2) secara terpisah, lalu gabungkan jika perlu. Jawaban pasti “tidak” juga cukup.',
       equivalence: 'Pilih operasi dengan hasil yang sama persis. Perhatikan faktor dan pecahan yang setara.',
       estimation: 'Pilih nilai yang paling dekat dengan hasil hitung. Perhatikan jarak antar pilihan.',
+      inductive: 'Bandingkan pengamatan dan pilih simpulan yang paling didukung bukti. Perhatikan batas data serta kemungkinan penjelasan lain.',
       semantic: 'Perhatikan arah hubungan makna dan pilih bukti yang benar-benar relevan dengan klaim.',
       routes: 'Ikuti arah panah pada peta. Persilangan garis di luar pos tidak membentuk sambungan.',
       constraints: 'Gabungkan petunjuk untuk menemukan susunan yang mungkin, wajib, atau mustahil.',
