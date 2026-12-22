@@ -2,12 +2,14 @@
 
 const $ = (id) => document.getElementById(id);
 const STORAGE_KEY = 'cpns.cat.static.v1:' + location.pathname;
+const MASTERY_KEY = STORAGE_KEY + '.mastery.v1';
+let masteryChoice = null;
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 const SECTION_NAMES = { TWK: 'Tes Wawasan Kebangsaan', TIU: 'Tes Intelegensia Umum', TKP: 'Tes Karakteristik Pribadi' };
 let exam = null;
 let sampleExam = null;
 let packageCatalog = [];
-const drillNames = { series: 'deret', calculation: 'hitungan', story: 'soal cerita', comparison: 'perbandingan kuantitatif' };
+const drillNames = { combined: 'gabungan', series: 'deret', calculation: 'hitungan', story: 'soal cerita', comparison: 'perbandingan kuantitatif' };
 {
   const modes = $('practice-mode');
   const before = modes.querySelector('option[value="package"]');
@@ -29,6 +31,11 @@ const drillNames = { series: 'deret', calculation: 'hitungan', story: 'soal ceri
 }
 const categoryCatalogs = {};
 let categoryListMode = null;
+const pickerDefaults = {
+  combined: { selection: 'selected', difficulty: 'medium' },
+  single: { selection: 'all', difficulty: '' },
+};
+let pickerKind = 'single';
 const categorySelections = Object.fromEntries(Object.keys(drillNames).map(mode => [mode, []]));
 let session = null;
 let current = 0;
@@ -48,7 +55,7 @@ function readStored() {
 }
 function persist() {
   try {
-    if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify({ id: session.id, current, name: participantName, spentMs }));
+    if (session && masteryChoice !== 'discard') localStorage.setItem(STORAGE_KEY, JSON.stringify({ id: session.id, current, name: participantName, spentMs }));
     else localStorage.removeItem(STORAGE_KEY);
   } catch { /* Practice remains usable when browser storage is disabled. */ }
 }
@@ -137,7 +144,9 @@ function syncButtons() {
   $('finish-button').disabled = busy || !active;
   $('finish-button').title = 'Akhiri sesi sekarang dan lihat hasil jawaban yang sudah disimpan.';
   $('finish-area').hidden = !active;
-  for (const id of ['save-next', 'skip', 'confirm-finish', 'restart-button']) $(id).disabled = busy;
+  $('open-mastery').disabled = busy || !categoryCatalogs.combined || Boolean(pendingId);
+  $('restart-button').disabled = busy || awaitingChoice();
+  for (const id of ['save-next', 'skip', 'confirm-finish']) $(id).disabled = busy;
   document.querySelectorAll('.option input, #question-grid button').forEach((button) => { button.disabled = busy; });
 }
 async function runAction(action) {
@@ -250,9 +259,9 @@ function requestEntry(onSuccess) {
 function showScreen(screen) {
   if (screen !== document.body.dataset.screen && $('image-dialog').open) $('image-dialog').close();
   document.body.dataset.screen = screen;
-  for (const name of ['setup', 'exam', 'result']) $(`${name}-screen`).hidden = name !== screen;
+  for (const name of ['setup', 'exam', 'result', 'mastery']) $(`${name}-screen`).hidden = name !== screen;
   $('exam-status').hidden = screen !== 'exam';
-  text('header-subtitle', screen === 'setup' ? 'Latihan TIU otomatis dan paket SKD' : `Peserta: ${participantName}`);
+  text('header-subtitle', screen === 'mastery' ? 'Latihan gabungan · TIU' : screen === 'setup' ? 'Latihan TIU otomatis dan paket SKD' : `Peserta: ${participantName}`);
 }
 function acceptSnapshot(data, preserveDraft = false) {
   const newSession = data.id !== session?.id;
@@ -265,6 +274,7 @@ function acceptSnapshot(data, preserveDraft = false) {
   localDeadline = performance.now() + Math.max(0, data.deadline - data.server_now) * 1000;
   draft = keepDraft ? oldDraft : session.answers[current].choice;
   if (newSession) {
+    masteryChoice = null;
     const stored = readStored();
     spentMs = data.answers.map((answer, i) => {
       const previous = stored.id === data.id ? stored.spentMs?.[i] : null;
@@ -280,6 +290,7 @@ function selectedCategories() {
   return [...document.querySelectorAll('#category-list input:checked')].map((input) => input.value);
 }
 function validCategorySelection() {
+  if ($('practice-mode').value === 'combined' && !$('difficulty').value) return false;
   return !isGenerated() || $('category-mode').value === 'all' || selectedCategories().length > 0;
 }
 function isGenerated() { return !['sample', 'package'].includes($('practice-mode').value); }
@@ -312,20 +323,85 @@ function restoreSettings(settings) {
 function currentCategories() {
   return categoryCatalogs[$('practice-mode').value] || [];
 }
+function categoryOption(category, selected) {
+  const label = element('label');
+  const input = document.createElement('input');
+  input.type = 'checkbox'; input.value = category.id; input.checked = selected.has(category.id);
+  label.append(input, element('span', category.title));
+  return label;
+}
+function categoryGroup(mode, categories, selected) {
+  const group = element('details', undefined, 'category-group');
+  const title = drillNames[mode];
+  const summary = element('summary', title[0].toUpperCase() + title.slice(1));
+  const count = element('span', undefined, 'group-count');
+  summary.append(count);
+  const toggle = element('button', undefined, 'secondary-button');
+  toggle.type = 'button';
+  const list = element('div', undefined, 'category-list');
+  list.append(...categories.map(category => categoryOption(category, selected)));
+  toggle.addEventListener('click', () => {
+    const check = Boolean(list.querySelector('input:not(:checked)'));
+    list.querySelectorAll('input').forEach(input => { input.checked = check; });
+    renderMetadata();
+  });
+  group.append(summary, toggle, list);
+  return group;
+}
 function renderCategoryList() {
   const mode = $('practice-mode').value;
   if (!isGenerated() || categoryListMode === mode) return;
   if (categoryListMode) categorySelections[categoryListMode] = selectedCategories();
   categoryListMode = mode;
   const selected = new Set(categorySelections[mode]);
-  $('category-list').replaceChildren(...currentCategories().map((category) => {
-    const label = element('label');
-    const input = document.createElement('input');
-    input.type = 'checkbox'; input.value = category.id; input.checked = selected.has(category.id);
-    label.append(input, element('span', category.title));
-    return label;
-  }));
+  const combined = mode === 'combined';
+  const kind = combined ? 'combined' : 'single';
+  if (pickerKind !== kind) {
+    pickerDefaults[pickerKind] = { selection: $('category-mode').value, difficulty: $('difficulty').value };
+    pickerKind = kind;
+    $('category-mode').value = pickerDefaults[kind].selection;
+    $('difficulty').value = pickerDefaults[kind].difficulty;
+  }
+  $('mixed-level').hidden = $('mixed-level').disabled = combined;
+  $('combined-instruction').hidden = $('combined-coverage').hidden = !combined;
+  const list = $('category-list');
+  list.classList.toggle('grouped', combined);
+  if (!combined) {
+    list.replaceChildren(...currentCategories().map(category => categoryOption(category, selected)));
+    return;
+  }
+  const groups = new Map();
+  for (const category of currentCategories()) {
+    const mode = category.id.split('/')[0];
+    if (!groups.has(mode)) groups.set(mode, []);
+    groups.get(mode).push(category);
+  }
+  list.replaceChildren(...Array.from(groups, ([mode, categories]) => categoryGroup(mode, categories, selected)));
 }
+function updateCoverage(total) {
+  for (const group of $('category-list').children) {
+    const count = group.querySelectorAll('input:checked').length;
+    const size = group.querySelectorAll('input').length;
+    group.classList.toggle('has-selection', count > 0);
+    group.querySelector('.group-count').textContent = `${count}/${size}`;
+    group.querySelector('button').textContent = count === size ? 'Hapus pilihan kelompok' : 'Pilih semua dalam kelompok';
+  }
+  const count = Number($('series-count').value);
+
+  $('one-per-category').disabled = !total || count === total;
+  let hint = total ? 'Masukkan jumlah soal antara 1 dan 100.' : 'Pilih minimal satu subkategori.';
+  if (total && Number.isInteger(count) && count > 0 && count <= 100) {
+    const per = Math.floor(count / total);
+    const extra = count % total;
+    hint = count < total ? `${count} dari ${total} subkategori akan dipilih secara acak.`
+      : `${total} subkategori · ${per}${extra ? '–' + (per + 1) : ''} soal per subkategori.`;
+  }
+  text('coverage-hint', hint);
+}
+$('one-per-category').addEventListener('click', () => {
+  $('series-count').value = $('category-mode').value === 'all' ? currentCategories().length : selectedCategories().length;
+  renderMetadata();
+});
 function renderMetadata() {
   renderCategoryList();
   const generated = isGenerated();
@@ -341,6 +417,7 @@ function renderMetadata() {
   $('category-picker').hidden = !custom;
   $('category-picker').disabled = !custom;
   const selected = selectedCategories();
+  if (mode === 'combined') updateCoverage(custom ? selected.length : currentCategories().length);
   text('category-hint', selected.length ? `${selected.length} kategori dipilih.` : 'Pilih minimal satu kategori untuk mulai latihan.');
   if (generated) {
     const label = !custom ? 'Campuran semua kategori' : selected.length === 1
@@ -349,6 +426,7 @@ function renderMetadata() {
     text('exam-code', 'Dipilih dari bank latihan statis');
     text('exam-details', `${$('series-count').value || '—'} soal TIU · ${$('series-duration').value || '—'} menit`);
     const instruction = {
+      combined: 'Soal dibagi merata di antara subkategori terpilih. Setiap subkategori mendapat giliran sebelum diulang.',
       comparison: 'Bandingkan P dan Q yang nilainya pasti. Pilih satu hubungan yang benar.',
       sufficiency: 'Gunakan informasi awal, termasuk tabel jika ada. Uji (1) dan (2) secara terpisah, lalu gabungkan jika perlu. Jawaban pasti “tidak” juga cukup.',
       equivalence: 'Pilih operasi dengan hasil yang sama persis. Perhatikan faktor dan pecahan yang setara.',
@@ -489,10 +567,74 @@ function tick() {
 function durationText(ms) {
   return (ms / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' detik';
 }
+function awaitingChoice() {
+  return session?.finished && session.settings.mode === 'combined' && !masteryChoice;
+}
+function renderMasteryChoice() {
+  const combined = session.settings.mode === 'combined';
+  $('mastery-decision').hidden = !combined;
+  if (!combined) return;
+  let message = 'Simpan hasil untuk memperbarui statistik di browser ini, atau buang sesi tanpa mengubah riwayat.';
+  if (!masteryChoice) {
+    try {
+      const history = TiuMastery.read(localStorage, MASTERY_KEY);
+      if (history.some(record => record.id === session.id)) masteryChoice = 'save';
+      else if (history.length === TiuMastery.limit) message = 'Sudah ada lima sesi tersimpan. Menyimpan hasil ini akan menggantikan sesi paling lama.';
+    } catch {
+      message = 'Riwayat tidak dapat dibaca. Periksa penyimpanan browser sebelum menyimpan.';
+    }
+  }
+  if (masteryChoice === 'save') message = 'Sesi tersimpan di browser ini. Statistik penguasaan sudah diperbarui.';
+  if (masteryChoice === 'discard') message = 'Sesi dibuang dari statistik. Pembahasan masih dapat dibaca sampai Anda meninggalkan hasil ini.';
+  text('decision-message', message);
+  $('save-mastery').hidden = $('discard-mastery').hidden = Boolean(masteryChoice);
+  $('result-mastery').hidden = !masteryChoice;
+}
+function decideMastery(choice) {
+  if (!awaitingChoice()) return;
+  if (choice === 'save') {
+    try {
+      TiuMastery.save(localStorage, MASTERY_KEY, session, categoryCatalogs.combined);
+    } catch {
+      text('decision-message', 'Sesi belum tersimpan. Periksa izin dan ruang penyimpanan browser, lalu coba lagi atau buang sesi.');
+      return;
+    }
+  }
+  masteryChoice = choice;
+  persist();
+  renderMasteryChoice();
+  syncButtons();
+  $('result-mastery').focus();
+}
+function openMastery() {
+  $('mastery-notice').hidden = true;
+  let history;
+  try {
+    history = TiuMastery.read(localStorage, MASTERY_KEY);
+  } catch {
+    history = [];
+    text('mastery-notice', 'Riwayat tidak dapat dibaca. Periksa penyimpanan browser.');
+    $('mastery-notice').hidden = false;
+  }
+  const fromResult = Boolean(session?.finished);
+  text('close-mastery', fromResult ? 'Kembali ke hasil' : 'Kembali ke latihan');
+  TiuMastery.dashboard(history, categoryCatalogs.combined, fromResult ? session.settings.difficulty : null, durationText);
+  showScreen('mastery');
+  $('mastery-title').focus();
+}
+$('save-mastery').addEventListener('click', () => decideMastery('save'));
+$('discard-mastery').addEventListener('click', () => decideMastery('discard'));
+$('open-mastery').addEventListener('click', openMastery);
+$('result-mastery').addEventListener('click', openMastery);
+$('close-mastery').addEventListener('click', () => {
+  showScreen(session?.finished ? 'result' : 'setup');
+  $(session?.finished ? 'result-mastery' : 'open-mastery').focus();
+});
 function renderResults() {
   if ($('image-dialog').open) $('image-dialog').close();
   if ($('finish-dialog').open) $('finish-dialog').close();
   showScreen('result');
+  renderMasteryChoice();
   const result = session.result;
   const timed = session.answers.filter(a => a.choice !== null && Number.isFinite(a.duration_ms));
   const totalMs = timed.reduce((sum, a) => sum + a.duration_ms, 0);
@@ -634,6 +776,8 @@ $('review-button').addEventListener('click', () => {
   text('review-button', $('review-list').hidden ? 'Lihat Pembahasan' : 'Tutup Pembahasan');
 });
 $('restart-button').addEventListener('click', () => {
+  if (awaitingChoice()) return;
+  masteryChoice = null;
   session = null; pendingId = null; current = 0; draft = null;
   persist(); clearError(); showScreen('setup'); renderMetadata();
   $('review-list').hidden = true;

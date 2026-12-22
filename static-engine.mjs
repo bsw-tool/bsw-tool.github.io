@@ -28,6 +28,10 @@ export function view(record, now) {
     questions: exam.questions.map(({ points, explanation, explanation_image, answer_key, ...q }) => q) });
 }
 export function createApi({ manifest, load, store, now = () => Math.floor(Date.now() / 1000), uuid = () => crypto.randomUUID(), random = Math.random }) {
+  const titles = { series: 'Deret angka', calculation: 'Hitungan', comparison: 'Perbandingan kuantitatif',
+    story: 'Soal cerita', ...manifest.titles };
+  const combinedCatalog = Object.entries(manifest.categories).flatMap(([mode, categories]) =>
+    categories.map(({ id, title }) => ({ id: mode + '/' + id, title, group: titles[mode] })));
   const shuffle = values => {
     const copy = [...values];
     for (let i = copy.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [copy[i], copy[j]] = [copy[j], copy[i]]; }
@@ -36,6 +40,7 @@ export function createApi({ manifest, load, store, now = () => Math.floor(Date.n
   return async (path, method = 'GET', body) => {
     if (path === '/api/exam' && method === 'GET') return manifest.sample;
     if (path === '/api/packages' && method === 'GET') return manifest.packages;
+    if (path === '/api/combined/categories' && method === 'GET') return combinedCatalog;
     const categories = path.match(/^\/api\/([a-z_]+)\/categories$/);
     if (categories && method === 'GET' && Object.hasOwn(manifest.categories, categories[1])) return manifest.categories[categories[1]];
     if (path === '/api/sessions' && method === 'POST') {
@@ -47,31 +52,48 @@ export function createApi({ manifest, load, store, now = () => Math.floor(Date.n
         exam = structuredClone(await load(settings.package_id));
         exam.duration_seconds = settings.duration_minutes * 60;
       } else {
-        if (!Object.hasOwn(manifest.categories, settings.mode)) fail(400, 'Jenis latihan tidak valid.');
-        const catalog = manifest.categories[settings.mode];
+        const combined = settings.mode === 'combined';
+        if (!combined && !Object.hasOwn(manifest.categories, settings.mode)) fail(400, 'Jenis latihan tidak valid.');
+        const catalog = combined ? combinedCatalog : manifest.categories[settings.mode];
         const config = settings.config;
         if (!config || !integer(config.count, 1, 100) || !integer(config.duration_minutes, 1, 180)) fail(400, 'Pengaturan latihan tidak valid.');
         if (config.categories === undefined) config.categories = [];
         if (!Array.isArray(config.categories) || config.categories.length > catalog.length) fail(400, 'Kategori tidak valid.');
         const levels = ['easy', 'medium', 'hard'];
-        if (settings.difficulty != null && !levels.includes(settings.difficulty)) fail(400, 'Tingkat kesulitan tidak valid.');
+        if ((combined || settings.difficulty != null) && !levels.includes(settings.difficulty)) fail(400, 'Tingkat kesulitan tidak valid.');
         const ids = config.categories.length ? [...new Set(config.categories)] : catalog.map(c => c.id);
         if (ids.some(id => !catalog.some(c => c.id === id))) fail(400, 'Kategori tidak valid.');
-        const bank = await load(settings.mode);
+        if (combined && config.categories.length > ids.length) fail(400, 'Subkategori dipilih lebih dari sekali.');
         const selected = settings.difficulty ? [settings.difficulty] : levels;
-        const pools = Object.fromEntries(ids.map(id => [id, shuffle(selected.flatMap(level => bank[id][level]))]));
-        const questions = [];
-        const seen = new Set();
-        while (questions.length < config.count) for (const id of shuffle(ids)) {
-          if (questions.length === config.count) break;
-          let question;
-          do { question = pools[id].pop(); } while (question && seen.has(question.prompt));
-          if (!question) fail(400, 'Bank soal kategori tidak cukup.');
-          seen.add(question.prompt);
-          questions.push({ ...question, id: `static-${questions.length + 1}` });
+        // Plan the order first. A short session may need only a few of the banks.
+        const slots = [];
+        while (slots.length < config.count) slots.push(...shuffle(ids).slice(0, config.count - slots.length));
+        const byMode = new Map();
+        for (const [index, id] of slots.entries()) {
+          const [mode, category] = combined ? id.split('/') : [settings.mode, id];
+          if (!byMode.has(mode)) byMode.set(mode, new Map());
+          const group = byMode.get(mode);
+          if (!group.has(category)) group.set(category, []);
+          group.get(category).push(index);
         }
-        const title = manifest.titles?.[settings.mode] ?? { series: 'Deret angka', calculation: 'Hitungan', comparison: 'Perbandingan kuantitatif', story: 'Soal cerita' }[settings.mode];
-        exam = { id: `static-${settings.mode}`, title: `Latihan TIU · ${title}`, description: 'Soal dipilih acak dari bank latihan statis.', duration_seconds: config.duration_minutes * 60, questions };
+        const questions = Array(config.count);
+        const seen = new Set();
+        for (const [mode, group] of byMode) {
+          const bank = await load(mode, { transient: combined });
+          for (const [category, indices] of group) {
+            const pool = shuffle(selected.flatMap(level => bank[category][level]));
+            for (const index of indices) {
+              let question;
+              do { question = pool.pop(); } while (question && seen.has(question.prompt));
+              if (!question) fail(400, 'Bank soal kategori tidak cukup.');
+              seen.add(question.prompt);
+              const topic = combined ? titles[mode] + ' · ' + question.topic : question.topic;
+              questions[index] = { ...question, topic, id: `static-${index + 1}` };
+            }
+          }
+        }
+        const title = combined ? 'Latihan TIU gabungan' : `Latihan TIU · ${titles[settings.mode]}`;
+        exam = { id: `static-${settings.mode}`, title, description: 'Soal dipilih acak dari bank latihan statis.', duration_seconds: config.duration_minutes * 60, questions };
       }
       const time = now();
       const record = { id: uuid(), settings, exam, started_at: time, deadline: time + exam.duration_seconds, finished_at: null,

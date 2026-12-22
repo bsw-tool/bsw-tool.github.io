@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./arithmetic-drill.css">
   <script src="./arithmetic-engine.js" defer></script>
   <script src="./arithmetic-drill.js" defer></script>
+  <script src="./mastery.js" defer></script>
   <script type="module" src="./static-bootstrap.mjs"></script>
 </head>
 <body data-screen="entry">
@@ -50,6 +51,7 @@
   <main id="setup-screen" hidden>
     <nav class="setup-tabs" aria-label="Persiapan ujian">
       <button id="tab-start" type="button" aria-pressed="true">Awal</button>
+      <button id="open-mastery" type="button" disabled aria-controls="mastery-screen">Penguasaan TIU</button>
       <button id="tab-rules" type="button" aria-pressed="false">Peraturan dan Tata Cara</button>
     </nav>
     <div id="setup-content" class="setup-content">
@@ -62,7 +64,7 @@
         <fieldset id="practice-settings"><legend>Pengaturan Latihan</legend>
           <div class="practice-fields">
             <label for="practice-mode">Jenis latihan</label>
-            <select id="practice-mode"><option value="series">Deret angka otomatis (TIU)</option><option value="calculation">Hitungan, pecahan, desimal &amp; persen (TIU)</option><option value="comparison">Perbandingan kuantitatif (TIU)</option><option value="story">Soal cerita otomatis (TIU)</option><option value="package">Paket soal impor (TWK, TIU, TKP)</option><option value="sample">Paket contoh TWK, TIU, TKP</option></select>
+            <select id="practice-mode"><option value="series">Deret angka otomatis (TIU)</option><option value="combined">Latihan gabungan (TIU)</option><option value="calculation">Hitungan, pecahan, desimal &amp; persen (TIU)</option><option value="comparison">Perbandingan kuantitatif (TIU)</option><option value="story">Soal cerita otomatis (TIU)</option><option value="package">Paket soal impor (TWK, TIU, TKP)</option><option value="sample">Paket contoh TWK, TIU, TKP</option></select>
           </div>
           <fieldset id="package-settings" hidden disabled><legend>Paket latihan</legend>
             <div class="practice-fields">
@@ -80,12 +82,13 @@
             <div class="practice-fields">
               <label for="difficulty">Tingkat kesulitan</label>
               <select id="difficulty">
-                <option value="">Campuran</option>
+                <option id="mixed-level" value="">Campuran</option>
                 <option value="easy">Mudah</option>
                 <option value="medium">Sedang</option>
                 <option value="hard">Sulit</option>
               </select>
             </div>
+            <p id="combined-instruction" class="secondary" hidden>Pilih subkategori dari beberapa jenis latihan. Semua soal menggunakan tingkat kesulitan yang sama.</p>
             <fieldset id="category-picker" hidden><legend>Pilih satu atau beberapa kategori</legend>
               <div id="category-list" class="category-list"></div>
               <p id="category-hint" class="secondary" aria-live="polite">Pilih minimal satu kategori.</p>
@@ -93,6 +96,10 @@
             <div class="practice-fields">
               <label for="series-count">Jumlah soal</label><input id="series-count" type="number" min="1" max="100" step="1" value="20" required>
               <label for="series-duration">Durasi (menit)</label><input id="series-duration" type="number" min="1" max="180" step="1" value="20" required>
+            </div>
+            <div id="combined-coverage" hidden>
+              <span id="coverage-hint" aria-live="polite"></span>
+              <button type="button" class="secondary-button" id="one-per-category">Satu soal per subkategori</button>
             </div>
             <p class="secondary">1–100 soal · 1–180 menit. Campuran dibagi merata antar kategori terpilih dan diacak urutannya.</p>
           </fieldset>
@@ -140,11 +147,57 @@
     </section>
   </main>
 
+  <main id="mastery-screen" hidden>
+    <div class="mastery-header">
+      <div><h1 id="mastery-title" tabindex="-1">Penguasaan materi TIU</h1><p class="secondary">Latihan gabungan · Lima sesi terakhir yang disimpan di browser ini</p></div>
+      <button id="close-mastery" class="secondary-button" type="button">Kembali</button>
+    </div>
+    <p id="mastery-notice" role="status" hidden></p>
+    <section class="result-box" aria-labelledby="mastery-summary">
+      <div class="mastery-header">
+        <h2 id="mastery-summary">Ringkasan penguasaan</h2>
+        <label>Tingkat kesulitan
+          <select id="mastery-level"><option value="easy">Mudah</option><option value="medium">Sedang</option><option value="hard">Sulit</option></select>
+        </label>
+      </div>
+      <p id="mastery-total" aria-live="polite"></p>
+      <div id="mastery-bar" aria-hidden="true"></div>
+      <div id="mastery-statuses" aria-label="Saring berdasarkan status"></div>
+      <p id="mastery-coverage" class="secondary"></p>
+      <details class="mastery-guide"><summary>Cara membaca statistik</summary>
+        <p>Akurasi dihitung dari semua soal, termasuk soal kosong. Di bawah 3 soal, data belum cukup. Mulai 3 soal, akurasi di bawah 50% tergolong lemah, 50% hingga di bawah 70% perlu latihan, dan mulai 70% cukup.</p>
+        <p>Status dikuasai memerlukan akurasi minimal 85% dari sedikitnya 5 soal dalam minimal 3 sesi. Ini panduan latihan berdasarkan riwayat terbaru.</p>
+        <p>Waktu menunjukkan median durasi jawaban benar yang tercatat. Tren membandingkan akurasi dua sesi terakhir yang memuat subkategori tersebut pada tingkat yang sama. Tanda — berarti data belum tersedia.</p>
+      </details>
+    </section>
+    <section class="result-box" aria-labelledby="mastery-history-title">
+      <h2 id="mastery-history-title">Riwayat tersimpan · Semua tingkat</h2>
+      <div id="mastery-history"></div>
+    </section>
+    <section class="result-box" aria-labelledby="mastery-stats-title">
+      <div class="mastery-header">
+        <h2 id="mastery-stats-title">Statistik per subkategori</h2>
+        <input id="mastery-search" type="search" placeholder="Cari materi atau subkategori" aria-label="Cari materi atau subkategori">
+      </div>
+      <p id="mastery-filter" class="secondary" role="status"></p>
+      <div id="mastery-rows"></div>
+    </section>
+  </main>
+
   <main id="result-screen" class="result-content" hidden>
     <h1 class="result-title">Hasil Latihan</h1>
     <section class="result-box"><table><tbody><tr><th scope="row">NAMA TES</th><td id="result-exam"></td></tr><tr><th scope="row">KODE TES</th><td id="result-code"></td></tr></tbody></table></section>
     <fieldset class="result-box"><legend>Informasi Peserta</legend><table><tbody id="result-rows"></tbody></table></fieldset>
     <p id="result-message" class="result-message" role="status"></p>
+    <section id="mastery-decision" class="result-box" hidden aria-labelledby="decision-title">
+      <h2 id="decision-title">Riwayat penguasaan TIU</h2>
+      <p role="status" id="decision-message"></p>
+      <div class="mastery-actions">
+        <button type="button" id="save-mastery" class="blue-button">Simpan sesi</button>
+        <button type="button" id="discard-mastery" class="secondary-button">Buang sesi</button>
+        <button type="button" id="result-mastery" class="secondary-button" hidden>Lihat penguasaan</button>
+      </div>
+    </section>
     <div class="result-actions"><button id="review-button" class="blue-button" type="button" aria-expanded="false" aria-controls="review-list">Lihat Pembahasan</button><button id="restart-button" class="secondary-button" type="button">Latihan Baru</button></div>
     <section id="review-list" class="review-list" aria-label="Pembahasan soal" hidden></section>
   </main>
