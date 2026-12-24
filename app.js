@@ -17,7 +17,7 @@ const drillNames = { combined: 'gabungan', series: 'deret', calculation: 'hitung
     sufficiency: 'Kecukupan data',
     equivalence: 'Kesetaraan operasi',
     estimation: 'Estimasi hasil hitung',
-    semantic: 'Analogi dan argumentasi',
+    semantic: 'Argumentasi',
     inductive: 'Penalaran induktif',
     routes: 'Rute dan jaringan',
     constraints: 'Susunan dan penjadwalan',
@@ -432,7 +432,7 @@ function renderMetadata() {
       equivalence: 'Pilih operasi dengan hasil yang sama persis. Perhatikan faktor dan pecahan yang setara.',
       estimation: 'Pilih nilai yang paling dekat dengan hasil hitung. Perhatikan jarak antar pilihan.',
       inductive: 'Bandingkan pengamatan dan pilih simpulan yang paling didukung bukti. Perhatikan batas data serta kemungkinan penjelasan lain.',
-      semantic: 'Perhatikan arah hubungan makna dan pilih bukti yang benar-benar relevan dengan klaim.',
+      semantic: 'Pilih bukti yang paling memperkuat atau memperlemah klaim.',
       routes: 'Ikuti arah panah pada peta. Persilangan garis di luar pos tidak membentuk sambungan.',
       constraints: 'Gabungkan petunjuk untuk menemukan susunan yang mungkin, wajib, atau mustahil.',
       logic: 'Gunakan hanya premis yang diberikan. Pilih kesimpulan yang berlaku pada setiap keadaan yang memenuhi premis.',
@@ -460,6 +460,24 @@ function promptText(question) {
   return alt && question.prompt.endsWith('\n\n' + alt)
     ? question.prompt.slice(0, -alt.length - 2) : question.prompt;
 }
+// Match the original question IDs, independent of display order or progress.
+const legacyTopics = new Map();
+for (const [part, verbal, different] of [
+  [39, [34, 35, 36, 37], [61, 62]],
+  [40, [34, 35, 36, 37], [61, 62]],
+  [41, [35, 36], [61, 62]],
+  [42, [35, 36], [61, 62]],
+  [43, [31, 32], [60, 61]],
+  [44, [31, 32], [61, 62]],
+]) {
+  for (const n of verbal) legacyTopics.set(`alfaiz-part-${part}-q0${n}`, 'Analogi verbal');
+  for (const n of different) legacyTopics.set(`alfaiz-part-${part}-q0${n}`, 'Gambar berbeda');
+}
+function appendSyllabusNote(container, question) {
+  if (session.settings.mode !== 'package' || question.section !== 'TIU') return;
+  const topic = legacyTopics.get(question.id);
+  if (topic) container.append(element('span', `${topic} · Tidak disebut khusus dalam kisi-kisi TIU 2026`, 'syllabus-note'));
+}
 function renderExam() {
   showScreen('exam');
   text('status-total', session.questions.length);
@@ -469,6 +487,7 @@ function renderExam() {
   const question = session.questions[current];
   text('question-topic', `${SECTION_NAMES[question.section] || question.section} (${question.section})`);
   text('question-source', session.settings.mode === 'package' ? question.topic : '');
+  appendSyllabusNote($('question-source'), question);
   $('question-source').hidden = session.settings.mode !== 'package';
   text('question-number', `Soal ${current + 1} dari ${session.questions.length}`);
   $('skip').hidden = current === session.questions.length - 1;
@@ -660,7 +679,9 @@ function renderResults() {
     const details = element('details');
     const ms = session.answers[index].duration_ms;
     const timing = review.choice === null ? 'Tidak dijawab' : Number.isFinite(ms) ? durationText(ms) : 'Waktu tidak tercatat';
-    details.append(element('summary', `${index + 1}. ${question.section} — ${question.topic} · ${review.points}/5 · ${timing}`));
+    const summary = element('summary', `${index + 1}. ${question.section} — ${question.topic} · ${review.points}/5 · ${timing}`);
+    appendSyllabusNote(summary, question);
+    details.append(summary);
     if (!question.prompt_image?.contains_text) details.append(element('p', promptText(question)));
     appendImage(details, question.prompt_image);
     if (question.prompt_image?.contains_text) appendAlternative(details, question.prompt);

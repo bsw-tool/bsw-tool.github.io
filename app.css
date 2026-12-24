@@ -118,6 +118,7 @@ body[data-screen=exam] { height: 100vh; height: 100dvh; display: flex; flex-dire
 .question-heading { padding-bottom: 13px; border-bottom: 1px solid #f2f2f2; margin-bottom: 24px; }
 #question-number { margin: 0 0 7px; font-size: 22px; line-height: 1.25; font-weight: 500; color: #292d30; outline: none; }
 .question-topic { display: table; margin: 0; padding: 3px 6px; border-radius: 4px; background: var(--blue); color: white; font-size: 10.5px; font-weight: 700; line-height: 1.2; }
+.syllabus-note { display: block; width: fit-content; margin-top: 6px; padding: 4px 8px; border-radius: 5px; background: #fff3cf; color: #784408; font-size: 13px; font-weight: 600; line-height: 1.5; }
 .question-box { border: 0; padding: 0; margin: 0; min-width: 0; }
 #question-prompt { margin: 0 0 22px; padding: 17px 18px; background: #f8f9fa; border-left: 4px solid var(--blue); border-radius: 6px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
 #answer-options { display: flex; flex-direction: column; gap: 14px; padding-bottom: 2px; }
