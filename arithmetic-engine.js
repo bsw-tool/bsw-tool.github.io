@@ -2,17 +2,33 @@
 (function (root) {
   'use strict';
   const OPS = ['+', '-', '*', '/'];
-  const SYMBOLS = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+  const SYMBOLS = { '+': '+', '-': '−', '*': '×', '/': '÷', factor: 'Faktor prima' };
+  const MAX_DIGITS = 6;
+  const isFactor = c => c.operations.length === 1 && c.operations[0] === 'factor';
   const DEFAULTS = { operations: [...OPS], left: [1, 9], right: [1, 9], duration: 60, negatives: false, division: 'integer' };
   function config(input = DEFAULTS) {
+    if (!Number.isInteger(input.duration) || input.duration < 10 || input.duration > 1800) throw new Error('Durasi harus 10–1800 detik.');
+    if (Array.isArray(input.operations) && isFactor(input)) {
+      const d = input.digits;
+      if (!Array.isArray(d) || d.length !== 2 || !d.every(n => Number.isInteger(n) && n >= 1 && n <= MAX_DIGITS) || d[0] > d[1]) {
+        throw new Error(`Pilih 1–${MAX_DIGITS} digit. Minimum tidak boleh melebihi maksimum.`);
+      }
+      return { operations: ['factor'], digits: [...d], includePrimes: input.includePrimes === true, duration: input.duration };
+    }
     const range = value => Array.isArray(value) && value.length === 2 && value.every(n => Number.isInteger(n) && n >= 0 && n <= 99) && value[0] <= value[1];
     if (!Array.isArray(input.operations) || !input.operations.length || input.operations.some(op => !OPS.includes(op))) throw new Error('Pilih minimal satu operasi.');
     if (!range(input.left) || !range(input.right)) throw new Error('Rentang angka harus bilangan bulat 0–99, minimum tidak melebihi maksimum.');
-    if (!Number.isInteger(input.duration) || input.duration < 10 || input.duration > 1800) throw new Error('Durasi harus 10–1800 detik.');
     if (typeof input.negatives !== 'boolean' || !['integer', 'decimal'].includes(input.division)) throw new Error('Pengaturan hasil tidak valid.');
     return { operations: OPS.filter(op => input.operations.includes(op)), left: [...input.left], right: [...input.right], duration: input.duration, negatives: input.negatives, division: input.division };
   }
+  // A one-number school arithmetic question. Keep the divisor out of the prompt and saved state.
+  function quotient(n) {
+    if (!Number.isInteger(n) || n < 2 || n >= 10 ** MAX_DIGITS) return NaN;
+    for (let d = 2; d * d <= n; d++) if (n % d === 0) return n / d;
+    return 1;
+  }
   function answer(a, b, op) {
+    if (op === 'factor') return quotient(a) * 100;
     if (op === '+') return (a + b) * 100;
     if (op === '-') return (a - b) * 100;
     if (op === '*') return a * b * 100;
@@ -33,6 +49,7 @@
   }
   function pools(c, version = 2) {
     const result = {};
+    if (isFactor(c)) return result;
     for (const op of c.operations) {
       const pairs = [];
       for (let a = c.left[0]; a <= c.left[1]; a++) {
@@ -61,6 +78,24 @@
       [values[i], values[j]] = [values[j], values[i]];
     }
     return values;
+  }
+  function rotation(c) {
+    if (!isFactor(c)) return [...c.operations];
+    const [min, max] = c.digits;
+    return Array.from({ length: max - min + 1 }, (_, i) => min + i);
+  }
+  function nextNumber(s, digits) {
+    const low = Math.max(2, 10 ** (digits - 1)), size = 10 ** digits - low;
+    const recent = s.attempts.slice(digits === 1 ? -2 : -10);
+    // Retry random draws so rejecting a prime doesn't always favour the next even number.
+    const start = Math.floor(random(s) * size);
+    for (let i = -12; i < size; i++) {
+      const n = low + (i < 0 ? Math.floor(random(s) * size) : (start + i) % size);
+      if (recent.some(q => q.a === n)) continue;
+      const value = quotient(n);
+      if ((s.config.includePrimes || value > 1) && value * 100 !== recent.at(-1)?.expected) return n;
+    }
+    throw new Error('Tidak ada angka yang sesuai.');
   }
   // Shuffle pairs within each exact answer. Open with one of each answer
   // when enough pairs remain to keep the rest of the deck interleaved.
@@ -116,9 +151,10 @@
   function format(value) {
     return (value / 100).toLocaleString('id-ID', { useGrouping: false, maximumFractionDigits: 2 });
   }
-  function expression(q) { return `${q.a} ${SYMBOLS[q.op]} ${q.b}`; }
+  function expression(q) { return q.op === 'factor' ? String(q.a) : `${q.a} ${SYMBOLS[q.op]} ${q.b}`; }
   function signature(c) {
     const n = config(c);
+    if (isFactor(n)) return JSON.stringify(n);
     // Irrelevant toggles do not split records for addition-only sessions, for example.
     if (!n.operations.includes('-')) n.negatives = false;
     if (!n.operations.includes('/')) n.division = 'integer';
@@ -134,7 +170,12 @@
     }
     next(now) {
       const s = this.state;
-      if (!s.bag.length) s.bag = shuffle([...s.config.operations], s);
+      if (!s.bag.length) s.bag = shuffle(rotation(s.config), s);
+      if (isFactor(s.config)) {
+        s.current = { a: nextNumber(s, s.bag.pop()), op: 'factor', id: s.attempts.length + 1 };
+        s.questionStarted = now;
+        return;
+      }
       const op = s.bag.pop();
       let deck = s.decks[op];
       if (!deck || deck.cursor >= this.pools[op].length) {
@@ -166,6 +207,9 @@
     record(text, skipped, now, questionId) {
       const s = this.state;
       if (this.tick(now) || questionId !== s.current.id) return { accepted: false };
+      if (!skipped && isFactor(s.config) && !/^\d{1,6}$/.test(String(text).trim())) {
+        return { accepted: false, error: 'Ketik hasil bagi berupa bilangan bulat.' };
+      }
       const value = skipped ? null : parseAnswer(text);
       if (!skipped && value === null) return { accepted: false, error: 'Masukkan angka; maksimal dua angka di belakang koma.' };
       const q = s.current;
@@ -187,11 +231,16 @@
       if (!saved || ![1, 2].includes(saved.version)) throw new Error('Sesi tersimpan tidak valid.');
       const s = JSON.parse(JSON.stringify(saved));
       s.config = config(s.config);
+      const cycle = rotation(s.config);
       const finite = n => Number.isFinite(n) && n >= 0;
-      if (typeof s.id !== 'string' || !finite(s.startedAt) || s.deadline !== s.startedAt + s.config.duration * 1000 || !finite(s.questionStarted) || s.questionStarted < s.startedAt || s.questionStarted > s.deadline || !Number.isInteger(s.seed) || !Array.isArray(s.attempts) || s.attempts.length > 100000 || !Array.isArray(s.bag) || s.bag.length > s.config.operations.length || new Set(s.bag).size !== s.bag.length || s.bag.some(op => !s.config.operations.includes(op)) || typeof s.finished !== 'boolean' || (s.finished && (!finite(s.endedAt) || s.endedAt < s.startedAt || s.endedAt > s.deadline))) throw new Error('Sesi tersimpan rusak.');
+      if (typeof s.id !== 'string' || !finite(s.startedAt) || s.deadline !== s.startedAt + s.config.duration * 1000 || !finite(s.questionStarted) || s.questionStarted < s.startedAt || s.questionStarted > s.deadline || !Number.isInteger(s.seed) || !Array.isArray(s.attempts) || s.attempts.length > 100000 || !Array.isArray(s.bag) || s.bag.length > cycle.length || new Set(s.bag).size !== s.bag.length || s.bag.some(item => !cycle.includes(item)) || typeof s.finished !== 'boolean' || (s.finished && (!finite(s.endedAt) || s.endedAt < s.startedAt || s.endedAt > s.deadline))) throw new Error('Sesi tersimpan rusak.');
       const instance = Object.create(Session.prototype);
       instance.pools = pools(s.config, s.version);
-      const validQ = q => q && s.config.operations.includes(q.op) && Number.isInteger(q.a) && Number.isInteger(q.b) && instance.pools[q.op].some(([a, b]) => a === q.a && b === q.b);
+      const validQ = q => {
+        if (!q || !s.config.operations.includes(q.op) || !Number.isInteger(q.a)) return false;
+        if (q.op === 'factor') return cycle.includes(String(q.a).length) && quotient(q.a) >= (s.config.includePrimes ? 1 : 2);
+        return Number.isInteger(q.b) && instance.pools[q.op].some(([a, b]) => a === q.a && b === q.b);
+      };
       if (!validQ(s.current) || s.current.id !== s.attempts.length + 1 || !s.decks) throw new Error('Soal tersimpan rusak.');
       for (const [op, deck] of Object.entries(s.decks)) {
         if (!instance.pools[op] || !Number.isInteger(deck.seed) || !Number.isInteger(deck.cursor) || deck.cursor < 0 || deck.cursor > instance.pools[op].length) throw new Error('Urutan soal tersimpan rusak.');
@@ -231,7 +280,7 @@
     const completed = matching.filter(r => r.completed);
     return { matching, completed, best: completed.length ? Math.max(...completed.map(r => r.correct)) : null };
   }
-  const api = { OPS, SYMBOLS, DEFAULTS, config, pools, answer, parseAnswer, format, expression, signature, Session, validSummary, addHistory, progress };
+  const api = { OPS, SYMBOLS, DEFAULTS, MAX_DIGITS, isFactor, config, pools, answer, parseAnswer, format, expression, signature, Session, validSummary, addHistory, progress };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ArithmeticDrill = api;
 })(globalThis);

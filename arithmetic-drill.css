@@ -59,6 +59,9 @@ html.ad-open { overflow: hidden; }
 #arithmetic-drill .ad-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
 #arithmetic-drill .ad-keypad button { font-size: 23px; min-height: 48px; touch-action: manipulation; }
 #arithmetic-drill .ad-keypad .ad-submit { grid-column: span 2; font-size: 18px; }
+#arithmetic-drill .ad-integer [data-key="−"], #arithmetic-drill .ad-integer [data-key=","] { display: none; }
+#arithmetic-drill .ad-integer [data-key="0"] { grid-column: 2; }
+#arithmetic-drill .ad-integer .ad-submit { grid-column: 1 / -1; }
 #arithmetic-drill .ad-feedback { min-height: 48px; text-align: center; font-size: 14px; padding: 8px; }
 #arithmetic-drill .ad-good { color: #19683f; }
 #arithmetic-drill .ad-correction { color: #9a3d12; }
@@ -91,6 +94,7 @@ html.ad-open { overflow: hidden; }
   #arithmetic-drill fieldset { padding: 14px; }
   #arithmetic-drill .ad-operations label { flex-direction: column; gap: 5px; }
   #arithmetic-drill .ad-tabs { margin: 14px 0 18px; }
+  #arithmetic-drill .ad-tabs button { padding: 8px 4px; font-size: 14px; }
   #arithmetic-drill .ad-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   #arithmetic-drill .ad-card { padding: 12px; }
   #arithmetic-drill .ad-keypad { gap: 6px; margin-top: 12px; }

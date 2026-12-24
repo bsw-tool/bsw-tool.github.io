@@ -4,15 +4,26 @@ function initArithmeticDrill() {
   const key = `cpns.arithmetic.v1:${location.pathname}`;
   const root = document.createElement('dialog');
   root.id = 'arithmetic-drill';
+  const digitOptions = Array.from({ length: E.MAX_DIGITS }, (_, i) => `<option value="${i + 1}">${i + 1} digit</option>`).join('');
   root.setAttribute('aria-labelledby', 'ad-title');
   root.innerHTML = `
     <div class="ad-shell">
       <header class="ad-header"><span class="ad-brand">± <strong>Hitung cepat</strong></span><button id="ad-close" type="button" class="ad-text-button">Kembali ke CAT</button></header>
       <div class="ad-intro"><p class="ad-eyebrow">LATIHAN MANDIRI · TIME ATTACK</p><h1 id="ad-title" tabindex="-1">Drill hitung</h1><p>Selesaikan sebanyak mungkin hitungan dengan benar sebelum waktu habis.</p></div>
       <p id="ad-storage-warning" class="ad-notice" role="status" hidden></p>
-      <nav class="ad-tabs" aria-label="Mode drill"><button id="ad-tab-practice" type="button" aria-pressed="true">Latihan</button><button id="ad-tab-stats" type="button" aria-pressed="false">Statistik</button></nav>
+      <nav class="ad-tabs" aria-label="Mode drill"><button id="ad-tab-practice" type="button" aria-pressed="true">Operasi hitung</button><button id="ad-tab-factor" type="button" aria-pressed="false">Faktor prima</button><button id="ad-tab-stats" type="button" aria-pressed="false">Statistik</button></nav>
       <section id="ad-setup">
         <form id="ad-config">
+          <fieldset id="ad-factor-settings" hidden>
+            <legend>Faktor prima terkecil</legend>
+            <p>Bagi angka yang muncul dengan faktor prima terkecilnya. Ketik hasil baginya saja.</p>
+            <div class="ad-columns">
+              <label>Minimum<select id="ad-digit-min">${digitOptions}</select></label>
+              <label>Maksimum<select id="ad-digit-max">${digitOptions}</select></label>
+            </div>
+            <label class="ad-check"><input id="ad-include-primes" type="checkbox">Sertakan bilangan prima</label>
+          </fieldset>
+          <div id="ad-binary-settings">
           <fieldset><legend>Operasi</legend><div class="ad-operations">
             <label><input type="checkbox" name="ad-op" value="+" checked><span>+ <small>Tambah</small></span></label>
             <label><input type="checkbox" name="ad-op" value="-" checked><span>− <small>Kurang</small></span></label>
@@ -23,7 +34,8 @@ function initArithmeticDrill() {
             <fieldset><legend>Angka kiri</legend><label class="ad-label" for="ad-left-preset">Jumlah digit</label><select id="ad-left-preset"><option value="1">1 digit (1–9)</option><option value="2">2 digit (10–99)</option><option value="mixed">Campuran (1–99)</option><option value="custom">Rentang sendiri</option></select><div id="ad-left-custom" class="ad-range" hidden><label>Minimum<input id="ad-left-min" type="number" min="0" max="99" step="1" value="1" required></label><label>Maksimum<input id="ad-left-max" type="number" min="0" max="99" step="1" value="9" required></label></div></fieldset>
             <fieldset><legend>Angka kanan</legend><label class="ad-label" for="ad-right-preset">Jumlah digit</label><select id="ad-right-preset"><option value="1">1 digit (1–9)</option><option value="2">2 digit (10–99)</option><option value="mixed">Campuran (1–99)</option><option value="custom">Rentang sendiri</option></select><div id="ad-right-custom" class="ad-range" hidden><label>Minimum<input id="ad-right-min" type="number" min="0" max="99" step="1" value="1" required></label><label>Maksimum<input id="ad-right-max" type="number" min="0" max="99" step="1" value="9" required></label></div></fieldset>
           </div>
-          <fieldset><legend>Waktu &amp; hasil</legend><div class="ad-columns"><div><label class="ad-label" for="ad-duration">Durasi (detik)</label><input id="ad-duration" type="number" min="10" max="1800" step="1" value="60" required><div class="ad-presets"><button type="button" data-duration="30">30 dtk</button><button type="button" data-duration="60">1 mnt</button><button type="button" data-duration="120">2 mnt</button></div><small>Custom: 10 detik–30 menit.</small></div><div><label class="ad-label" for="ad-division">Hasil pembagian</label><select id="ad-division"><option value="integer">Bilangan bulat</option><option value="decimal">Bulat &amp; desimal (maks. 2 angka)</option></select><label class="ad-check"><input id="ad-negatives" type="checkbox">Izinkan hasil pengurangan negatif</label></div></div></fieldset>
+          </div>
+          <fieldset><legend>Waktu &amp; hasil</legend><div class="ad-columns"><div><label class="ad-label" for="ad-duration">Durasi (detik)</label><input id="ad-duration" type="number" min="10" max="1800" step="1" value="60" required><div class="ad-presets"><button type="button" data-duration="30">30 dtk</button><button type="button" data-duration="60">1 mnt</button><button type="button" data-duration="120">2 mnt</button></div><small>Custom: 10 detik–30 menit.</small></div><div id="ad-binary-results"><label class="ad-label" for="ad-division">Hasil pembagian</label><select id="ad-division"><option value="integer">Bilangan bulat</option><option value="decimal">Bulat &amp; desimal (maks. 2 angka)</option></select><label class="ad-check"><input id="ad-negatives" type="checkbox">Izinkan hasil pengurangan negatif</label></div></div></fieldset>
           <p id="ad-pool-info" class="ad-muted"></p><p id="ad-config-error" class="ad-error" role="alert"></p>
           <button type="submit" class="ad-primary ad-start">Mulai time attack</button>
           <p class="ad-muted ad-help">Jawab dengan keyboard + Enter atau tombol angka. Soal dibuat saat sesi berjalan. Waktu terus berjalan saat pindah tab atau memuat ulang halaman.</p>
@@ -69,25 +81,36 @@ function initArithmeticDrill() {
     } catch { warn('Penyimpanan browser tidak tersedia atau penuh. Progres hanya bertahan selama halaman ini terbuka.'); }
   }
   const presets = { '1': [1, 9], '2': [10, 99], mixed: [1, 99] };
+  let factorMode = E.isFactor(settings);
   function fillSettings() {
-    for (const input of root.querySelectorAll('[name="ad-op"]')) input.checked = settings.operations.includes(input.value);
+    const binary = factorMode ? E.DEFAULTS : settings;
+    for (const input of root.querySelectorAll('[name="ad-op"]')) input.checked = binary.operations.includes(input.value);
     for (const side of ['left', 'right']) {
-      const range = settings[side];
+      const range = binary[side];
       $(`${side}-preset`).value = Object.keys(presets).find(k => String(presets[k]) === String(range)) || 'custom';
       $(`${side}-min`).value = range[0]; $(`${side}-max`).value = range[1];
     }
     $('duration').value = settings.duration;
-    $('division').value = settings.division;
-    $('negatives').checked = settings.negatives;
+    $('division').value = binary.division;
+    $('negatives').checked = binary.negatives;
+    $('digit-min').value = settings.digits?.[0] ?? 1;
+    $('digit-max').value = settings.digits?.[1] ?? 3;
+    $('include-primes').checked = !!settings.includePrimes;
     updateConfig();
   }
   function readSettings() {
+    if (factorMode) return E.config({
+      operations: ['factor'], digits: [Number($('digit-min').value), Number($('digit-max').value)],
+      duration: $('duration').valueAsNumber, includePrimes: $('include-primes').checked,
+    });
     const range = side => presets[$(`${side}-preset`).value] || [$(`${side}-min`).valueAsNumber, $(`${side}-max`).valueAsNumber];
     return E.config({ operations: [...root.querySelectorAll('[name="ad-op"]:checked')].map(n => n.value), left: range('left'), right: range('right'), duration: $('duration').valueAsNumber, negatives: $('negatives').checked, division: $('division').value });
   }
   function updateConfig() {
+    $('factor-settings').hidden = !factorMode;
+    $('binary-settings').hidden = $('binary-results').hidden = factorMode;
     for (const side of ['left', 'right']) {
-      const custom = $(`${side}-preset`).value === 'custom';
+      const custom = !factorMode && $(`${side}-preset`).value === 'custom';
       $(`${side}-custom`).hidden = !custom;
       $(`${side}-min`).disabled = $(`${side}-max`).disabled = !custom;
     }
@@ -97,19 +120,25 @@ function initArithmeticDrill() {
       const c = readSettings(), p = E.pools(c);
       settings = c;
       text('config-error', '');
-      text('pool-info', `${Object.values(p).reduce((n, pairs) => n + pairs.length, 0).toLocaleString('id-ID')} pasangan soal tersedia. Operasi bergiliran dan hasil dibuat bervariasi. Pasangan diacak ulang setelah habis.`);
+      text('pool-info', factorMode ? 'Setiap jumlah digit yang dipilih mendapat giliran secara acak.' :
+        `${Object.values(p).reduce((n, pairs) => n + pairs.length, 0).toLocaleString('id-ID')} pasangan soal tersedia. Operasi bergiliran dan hasil dibuat bervariasi. Pasangan diacak ulang setelah habis.`);
       persist();
     } catch (error) { text('config-error', error.message); text('pool-info', ''); }
   }
   function description(c) {
+    if (E.isFactor(c)) {
+      const [min, max] = c.digits;
+      return `Faktor prima · ${min === max ? min : c.digits.join('–')} digit · ${c.includePrimes ? 'termasuk prima' : 'komposit'} · ${c.duration} dtk`;
+    }
     return `${c.operations.map(op => E.SYMBOLS[op]).join(' ')} · ${c.left.join('–')} dengan ${c.right.join('–')} · ${c.duration} dtk${c.operations.includes('-') && c.negatives ? ' · negatif diizinkan' : ''}${c.operations.includes('/') ? (c.division === 'integer' ? ' · bagi bulat' : ' · bagi desimal') : ''}`;
   }
   function show(next) {
     view = next;
     for (const id of ['setup', 'play', 'result', 'stats']) $(id).hidden = id !== next;
-    $('tab-practice').setAttribute('aria-pressed', String(next !== 'stats'));
+    $('tab-practice').setAttribute('aria-pressed', String(next !== 'stats' && !factorMode));
+    $('tab-factor').setAttribute('aria-pressed', String(next !== 'stats' && factorMode));
     $('tab-stats').setAttribute('aria-pressed', String(next === 'stats'));
-    $('tab-practice').disabled = $('tab-stats').disabled = next === 'play';
+    $('tab-practice').disabled = $('tab-factor').disabled = $('tab-stats').disabled = next === 'play';
     root.scrollTop = 0;
   }
   function open() {
@@ -137,14 +166,18 @@ function initArithmeticDrill() {
   }
   function resume() {
     if (session.tick()) { finish(); return; }
+    factorMode = E.isFactor(session.state.config);
+    $('answer-form').classList.toggle('ad-integer', factorMode);
+    $('answer').placeholder = factorMode ? 'Hasil bagi' : 'Jawaban';
     show('play'); renderQuestion(); renderLive();
     clearInterval(interval); interval = setInterval(renderLive, 100);
   }
   function renderQuestion() {
-    text('question', `${E.expression(session.state.current)} = ?`);
+    const prompt = E.expression(session.state.current);
+    text('question', factorMode ? prompt : `${prompt} = ?`);
     $('answer').value = ''; text('answer-error', '');
     // The on-screen keypad is always available on touch devices without covering the timer.
-    $('answer').inputMode = matchMedia('(pointer: coarse)').matches ? 'none' : 'decimal';
+    $('answer').inputMode = matchMedia('(pointer: coarse)').matches ? 'none' : factorMode ? 'numeric' : 'decimal';
     $('answer').focus({ preventScroll: true });
   }
   function renderLive() {
@@ -165,9 +198,19 @@ function initArithmeticDrill() {
     if (session.state.finished) { finish(); return; }
     if (!outcome.accepted) { text('answer-error', outcome.error || ''); return; }
     const a = outcome.result;
-    text('feedback', `${a.skipped ? 'Dilewati' : a.correct ? 'Benar' : 'Belum tepat'} · ${E.expression(a)} = ${E.format(a.expected)}${!a.skipped && !a.correct ? ` (jawabanmu ${E.format(a.value)})` : ''}`);
+    const wrong = !a.skipped && !a.correct;
+    const feedback = wrong ? `${fullCorrection(a)} (jawabanmu ${E.format(a.value)})` : correction(a);
+    text('feedback', `${a.skipped ? 'Dilewati' : a.correct ? 'Benar' : 'Belum tepat'} · ${feedback}`);
     $('feedback').className = `ad-feedback ${a.correct ? 'ad-good' : 'ad-correction'}`;
     persist(); renderQuestion(); renderLive();
+  }
+  function correction(a) {
+    return `${E.expression(a)} ${a.op === 'factor' ? '→' : '='} ${E.format(a.expected)}`;
+  }
+  function fullCorrection(a) {
+    if (a.op !== 'factor') return correction(a);
+    const quotient = a.expected / 100;
+    return `${a.a} = ${a.a / quotient} × ${quotient}`;
   }
   const number = n => n.toLocaleString('id-ID', { maximumFractionDigits: 1 });
   function cards(target, values) {
@@ -199,7 +242,7 @@ function initArithmeticDrill() {
     operationTable(result);
     $('mistakes').hidden = !result.mistakes.length;
     $('mistakes').open = false;
-    $('mistake-list').replaceChildren(...result.mistakes.map(a => make('li', `${E.expression(a)} = ${E.format(a.expected)} · ${a.skipped ? 'dilewati' : `jawabanmu ${E.format(a.value)}`}`)));
+    $('mistake-list').replaceChildren(...result.mistakes.map(a => make('li', `${fullCorrection(a)} · ${a.skipped ? 'dilewati' : `jawabanmu ${E.format(a.value)}`}`)));
     show('result'); $('result-title').focus();
   }
   function renderStats() {
@@ -248,7 +291,16 @@ function initArithmeticDrill() {
   root.addEventListener('cancel', event => { event.preventDefault(); close(); });
   $('again').addEventListener('click', begin);
   $('settings').addEventListener('click', () => { show('setup'); $('duration').focus(); });
-  $('tab-practice').addEventListener('click', () => show(result ? 'result' : 'setup'));
+  function chooseMode(factor) {
+    if (factorMode !== factor) {
+      factorMode = factor;
+      result = null;
+      updateConfig();
+    }
+    show(result ? 'result' : 'setup');
+  }
+  $('tab-practice').addEventListener('click', () => chooseMode(false));
+  $('tab-factor').addEventListener('click', () => chooseMode(true));
   $('tab-stats').addEventListener('click', () => { renderStats(); show('stats'); });
   $('stats-filter').addEventListener('change', renderStats);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && session && !session.state.finished) renderLive(); });
