@@ -469,6 +469,11 @@ for (const [part, verbal, different] of [
   [42, [35, 36], [61, 62]],
   [43, [31, 32], [60, 61]],
   [44, [31, 32], [61, 62]],
+  [46, [35, 36], [62]],
+  [47, [31, 32], [62]],
+  [48, [35, 36], [61, 62]],
+  [49, [36], [63]],
+  [50, [31, 32], [62]],
 ]) {
   for (const n of verbal) legacyTopics.set(`alfaiz-part-${part}-q0${n}`, 'Analogi verbal');
   for (const n of different) legacyTopics.set(`alfaiz-part-${part}-q0${n}`, 'Gambar berbeda');
