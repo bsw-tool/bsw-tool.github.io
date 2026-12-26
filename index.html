@@ -64,8 +64,22 @@
         <fieldset id="practice-settings"><legend>Pengaturan Latihan</legend>
           <div class="practice-fields">
             <label for="practice-mode">Jenis latihan</label>
-            <select id="practice-mode"><option value="series">Deret angka otomatis (TIU)</option><option value="combined">Latihan gabungan (TIU)</option><option value="calculation">Hitungan, pecahan, desimal &amp; persen (TIU)</option><option value="comparison">Perbandingan kuantitatif (TIU)</option><option value="story">Soal cerita otomatis (TIU)</option><option value="package">Paket soal impor (TWK, TIU, TKP)</option><option value="sample">Paket contoh TWK, TIU, TKP</option></select>
+            <select id="practice-mode"><option value="series">Deret angka otomatis (TIU)</option><option value="combined">Latihan gabungan (TIU)</option><option value="calculation">Hitungan, pecahan, desimal &amp; persen (TIU)</option><option value="comparison">Perbandingan kuantitatif (TIU)</option><option value="story">Soal cerita otomatis (TIU)</option><option value="tryout_mix">Campuran acak paket tryout (sesuai kisi-kisi)</option><option value="package">Paket soal impor (TWK, TIU, TKP)</option><option value="sample">Paket contoh TWK, TIU, TKP</option></select>
           </div>
+          <fieldset id="mix-settings" hidden disabled><legend>Campuran paket tryout</legend>
+            <p class="secondary">Setiap nomor dipilih acak dari nomor yang sama di paket sumber. Soal bertanda di luar kisi-kisi tidak dimasukkan.</p>
+            <fieldset><legend>Bagian yang dilatih</legend>
+              <div class="category-list">
+                <label><input type="checkbox" name="mix-section" value="TWK" checked>TWK</label>
+                <label><input type="checkbox" name="mix-section" value="TIU" checked>TIU</label>
+                <label><input type="checkbox" name="mix-section" value="TKP" checked>TKP</label>
+              </div>
+              <button type="button" id="mix-select-all" class="secondary-button">Pilih semuanya</button>
+            </fieldset>
+            <div class="practice-fields"><label for="mix-duration">Durasi latihan (menit)</label><input id="mix-duration" type="number" min="1" max="1440" step="1" value="100" required></div>
+            <p id="mix-coverage" class="secondary" aria-live="polite"></p>
+            <p class="secondary">Jumlah soal mengikuti nomor yang punya kandidat sesuai filter. Nomor tanpa kandidat dilewati; nomor dan sumber asli tetap ditampilkan pada soal. Sesi tersimpan saat halaman dimuat ulang.</p>
+          </fieldset>
           <fieldset id="package-settings" hidden disabled><legend>Paket latihan</legend>
             <div class="practice-fields">
               <label for="package-id">Pilih paket</label><select id="package-id" required></select>

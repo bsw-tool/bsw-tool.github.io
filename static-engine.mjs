@@ -40,6 +40,7 @@ export function createApi({ manifest, load, store, now = () => Math.floor(Date.n
   return async (path, method = 'GET', body) => {
     if (path === '/api/exam' && method === 'GET') return manifest.sample;
     if (path === '/api/packages' && method === 'GET') return manifest.packages;
+    if (path === '/api/tryout-mix' && method === 'GET') return manifest.tryout_mix;
     if (path === '/api/combined/categories' && method === 'GET') return combinedCatalog;
     const categories = path.match(/^\/api\/([a-z_]+)\/categories$/);
     if (categories && method === 'GET' && Object.hasOwn(manifest.categories, categories[1])) return manifest.categories[categories[1]];
@@ -51,6 +52,35 @@ export function createApi({ manifest, load, store, now = () => Math.floor(Date.n
         if (!manifest.packages.some(p => p.id === settings.package_id) || !integer(settings.duration_minutes, 1, 1440)) fail(400, 'Paket atau durasi tidak valid.');
         exam = structuredClone(await load(settings.package_id));
         exam.duration_seconds = settings.duration_minutes * 60;
+      } else if (settings.mode === 'tryout_mix') {
+        const selected = settings.sections;
+        if (!Array.isArray(selected) || !selected.length || selected.length > 3 || new Set(selected).size !== selected.length || selected.some(s => !sections.includes(s)) || !integer(settings.duration_minutes, 1, 1440)) fail(400, 'Pilih bagian TWK, TIU, atau TKP dan durasi 1–1440 menit.');
+        const catalog = manifest.tryout_mix;
+        const slots = catalog?.slots.filter(slot => selected.includes(slot.section)) || [];
+        if (selected.some(s => !slots.some(slot => slot.section === s))) fail(400, 'Belum ada soal yang lolos filter untuk bagian terpilih.');
+        const excluded = new Set(catalog.excluded.map(item => item.id));
+        const plan = new Map();
+        for (const [index, slot] of slots.entries()) {
+          const candidates = slot.candidates.filter(c => !excluded.has(c.question_id));
+          if (!candidates.length) fail(400, 'Nomor soal tidak memiliki kandidat yang lolos filter. Bangun ulang situs.');
+          const candidate = candidates[Math.floor(random() * candidates.length)];
+          if (!manifest.packages.some(p => p.id === candidate.package_id)) fail(400, 'Paket sumber tidak tersedia.');
+          if (!plan.has(candidate.package_id)) plan.set(candidate.package_id, []);
+          plan.get(candidate.package_id).push({ index, slot, candidate });
+        }
+        const questions = Array(slots.length);
+        // Load each selected source once, without retaining all package banks in the cache.
+        for (const [packageId, entries] of plan) {
+          const source = await load(packageId, { transient: true });
+          for (const { index, slot, candidate } of entries) {
+            const q = source.questions.find(q => q.id === candidate.question_id);
+            if (!q || q.section !== slot.section || q.id !== `${packageId}-q${String(slot.number).padStart(3, '0')}`) fail(400, 'Soal sumber tidak sesuai nomor atau bagian yang ditinjau.');
+            questions[index] = { ...structuredClone(q), topic: `${source.title} · ${q.topic}` };
+          }
+        }
+        exam = { id: 'tryout-mix', title: `Campuran tryout · ${sections.filter(s => selected.includes(s)).join(' + ')}`,
+          description: 'Setiap nomor sumber dipilih acak dari paket yang telah ditinjau. Soal bertanda di luar kisi-kisi dikeluarkan; nomor tanpa kandidat dilewati. Sumber, gambar, bobot, dan pembahasan mengikuti soal asal.',
+          duration_seconds: settings.duration_minutes * 60, questions };
       } else {
         const combined = settings.mode === 'combined';
         if (!combined && !Object.hasOwn(manifest.categories, settings.mode)) fail(400, 'Jenis latihan tidak valid.');

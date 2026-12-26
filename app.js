@@ -9,6 +9,7 @@ const SECTION_NAMES = { TWK: 'Tes Wawasan Kebangsaan', TIU: 'Tes Intelegensia Um
 let exam = null;
 let sampleExam = null;
 let packageCatalog = [];
+let tryoutCatalog = null;
 const drillNames = { combined: 'gabungan', series: 'deret', calculation: 'hitungan', story: 'soal cerita', comparison: 'perbandingan kuantitatif' };
 {
   const modes = $('practice-mode');
@@ -289,12 +290,24 @@ function acceptSnapshot(data, preserveDraft = false) {
 function selectedCategories() {
   return [...document.querySelectorAll('#category-list input:checked')].map((input) => input.value);
 }
+function selectedMixSections() {
+  return [...document.querySelectorAll('[name="mix-section"]:checked')].map(input => input.value);
+}
+function selectedMixSlots() {
+  const selected = selectedMixSections();
+  return (tryoutCatalog?.slots || []).filter(slot => selected.includes(slot.section));
+}
 function validCategorySelection() {
+  if ($('practice-mode').value === 'tryout_mix') {
+    const selected = selectedMixSections(), slots = selectedMixSlots();
+    return selected.length > 0 && selected.every(section => slots.some(slot => slot.section === section));
+  }
   if ($('practice-mode').value === 'combined' && !$('difficulty').value) return false;
   return !isGenerated() || $('category-mode').value === 'all' || selectedCategories().length > 0;
 }
-function isGenerated() { return !['sample', 'package'].includes($('practice-mode').value); }
+function isGenerated() { return !['sample', 'package', 'tryout_mix'].includes($('practice-mode').value); }
 function startSettings() {
+  if ($('practice-mode').value === 'tryout_mix') return { mode: 'tryout_mix', sections: selectedMixSections(), duration_minutes: Number($('mix-duration').value) };
   if ($('practice-mode').value === 'sample') return { mode: 'sample' };
   if ($('practice-mode').value === 'package') return { mode: 'package', package_id: $('package-id').value, duration_minutes: Number($('package-duration').value) };
   const difficulty = $('difficulty').value;
@@ -306,7 +319,10 @@ function startSettings() {
 }
 function restoreSettings(settings) {
   $('practice-mode').value = settings.mode;
-  if (settings.mode === 'package') {
+  if (settings.mode === 'tryout_mix') {
+    document.querySelectorAll('[name="mix-section"]').forEach(input => { input.checked = settings.sections.includes(input.value); });
+    $('mix-duration').value = settings.duration_minutes;
+  } else if (settings.mode === 'package') {
     $('package-id').value = settings.package_id;
     $('package-duration').value = settings.duration_minutes;
   } else if (settings.mode !== 'sample') {
@@ -402,10 +418,16 @@ $('one-per-category').addEventListener('click', () => {
   $('series-count').value = $('category-mode').value === 'all' ? currentCategories().length : selectedCategories().length;
   renderMetadata();
 });
+$('mix-select-all').addEventListener('click', () => {
+  document.querySelectorAll('[name="mix-section"]').forEach(input => { input.checked = true; });
+  renderMetadata();
+});
 function renderMetadata() {
   renderCategoryList();
   const generated = isGenerated();
   const packaged = $('practice-mode').value === 'package';
+  const mixed = $('practice-mode').value === 'tryout_mix';
+  $('mix-settings').hidden = $('mix-settings').disabled = !mixed;
   $('package-settings').hidden = !packaged;
   $('package-settings').disabled = !packaged;
   const series = $('practice-mode').value === 'series';
@@ -440,6 +462,15 @@ function renderMetadata() {
       tables: 'Temukan hubungan antarangka dan pilih nilai pengganti tanda tanya.',
     }[mode] || `Soal ${kind === 'soal cerita' ? 'cerita' : kind} otomatis dengan lima pilihan jawaban.`;
     text('exam-description', `${instruction} Benar 5 poin, salah atau kosong 0 poin. Pembahasan ${series ? 'pola' : 'langkah demi langkah'} tersedia setelah latihan selesai.`);
+  } else if (mixed) {
+    const selected = selectedMixSections(), slots = selectedMixSlots();
+    const counts = selected.map(section => `${section} ${slots.filter(slot => slot.section === section).length}`);
+    const skipped = selected.reduce((n, section) => n + ({ TWK: 30, TIU: 35, TKP: 45 }[section]), 0) - slots.length;
+    text('exam-title', `Campuran tryout · ${selected.join(' + ') || 'Pilih bagian'}`);
+    text('exam-code', 'Diacak dari nomor sumber yang sama');
+    text('exam-details', `${slots.length} soal · ${$('mix-duration').value || '—'} menit · ${counts.join(', ')}`);
+    text('exam-description', 'Angka, pilihan, gambar, bobot nilai, dan pembahasan tetap mengikuti soal asal. Sesi baru mengacak pilihan paket untuk setiap nomor; soal dapat berulang antar sesi.');
+    text('mix-coverage', !selected.length ? 'Pilih minimal satu bagian.' : `${tryoutCatalog?.package_count || 0} paket sumber · ${slots.length} nomor tersedia${skipped ? ` · ${skipped} nomor dilewati karena tidak ada kandidat` : ''}. Analogi verbal dan gambar berbeda yang sudah ditandai dikeluarkan.`);
   } else if (packaged) {
     const selectedPackage = packageCatalog.find((item) => item.id === $('package-id').value);
     text('exam-title', selectedPackage?.title || 'Belum ada paket lokal');
@@ -461,23 +492,7 @@ function promptText(question) {
     ? question.prompt.slice(0, -alt.length - 2) : question.prompt;
 }
 // Match the original question IDs, independent of display order or progress.
-const legacyTopics = new Map();
-for (const [part, verbal, different] of [
-  [39, [34, 35, 36, 37], [61, 62]],
-  [40, [34, 35, 36, 37], [61, 62]],
-  [41, [35, 36], [61, 62]],
-  [42, [35, 36], [61, 62]],
-  [43, [31, 32], [60, 61]],
-  [44, [31, 32], [61, 62]],
-  [46, [35, 36], [62]],
-  [47, [31, 32], [62]],
-  [48, [35, 36], [61, 62]],
-  [49, [36], [63]],
-  [50, [31, 32], [62]],
-]) {
-  for (const n of verbal) legacyTopics.set(`alfaiz-part-${part}-q0${n}`, 'Analogi verbal');
-  for (const n of different) legacyTopics.set(`alfaiz-part-${part}-q0${n}`, 'Gambar berbeda');
-}
+let legacyTopics = new Map();
 function appendSyllabusNote(container, question) {
   if (session.settings.mode !== 'package' || question.section !== 'TIU') return;
   const topic = legacyTopics.get(question.id);
@@ -491,9 +506,9 @@ function renderExam() {
   $('answer-progress').value = answeredCount();
   const question = session.questions[current];
   text('question-topic', `${SECTION_NAMES[question.section] || question.section} (${question.section})`);
-  text('question-source', session.settings.mode === 'package' ? question.topic : '');
+  text('question-source', ['package', 'tryout_mix'].includes(session.settings.mode) ? question.topic : '');
   appendSyllabusNote($('question-source'), question);
-  $('question-source').hidden = session.settings.mode !== 'package';
+  $('question-source').hidden = !['package', 'tryout_mix'].includes(session.settings.mode);
   text('question-number', `Soal ${current + 1} dari ${session.questions.length}`);
   $('skip').hidden = current === session.questions.length - 1;
   text('question-prompt', promptText(question));
@@ -716,12 +731,13 @@ async function loadPage() {
   }
   $('participant-name').value = participantName;
   await runAction(async () => {
-    [sampleExam, packageCatalog] = await Promise.all([
-      api('/api/exam'), api('/api/packages'),
+    [sampleExam, packageCatalog, tryoutCatalog] = await Promise.all([
+      api('/api/exam'), api('/api/packages'), api('/api/tryout-mix'),
       ...Object.keys(drillNames).map(async mode => {
         categoryCatalogs[mode] = await api(`/api/${mode}/categories`);
       }),
     ]);
+    legacyTopics = new Map((tryoutCatalog?.excluded || []).map(item => [item.id, item.label]));
     const previousPackage = $('package-id').value;
     $('package-id').replaceChildren(...packageCatalog.map((item) => {
       const option = element('option', item.title);
