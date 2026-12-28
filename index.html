@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Latihan CAT CPNS dengan soal TWK, TIU, dan TKP serta tampilan simulasi yang mudah digunakan.">
   <title>Simulasi CAT CPNS</title>
+  <script src="./theme.js"></script>
   <link rel="stylesheet" href="./app.css">
   <link rel="stylesheet" href="./arithmetic-drill.css">
   <script src="./arithmetic-engine.js" defer></script>
@@ -22,6 +23,7 @@
           <path d="M11 2 20 5v6c0 5-4 9-9 11-5-2-9-6-9-11V5Z"/><path d="m7 12 3 3 5-6"/>
         </svg>
         Simulasi CAT CPNS
+        <theme-picker></theme-picker>
       </p>
       <h1 id="entry-title">Verifikasi akses</h1>
       <fieldset id="entry-controls" disabled>
@@ -46,6 +48,7 @@
       <div class="exam-progress"><span id="progress-label"><span id="status-answered">0</span> / <span id="status-total">—</span><span class="sr-only"> soal sudah dijawab</span></span><progress id="answer-progress" value="0" max="15" aria-labelledby="progress-label"></progress></div>
       <div class="timer-stat"><img class="icon light-icon" src="./assets/clock.svg" alt=""><output id="timer" aria-label="Sisa waktu ujian">00:15:00</output></div>
     </div>
+    <theme-picker></theme-picker>
   </header>
 
   <main id="setup-screen" hidden>

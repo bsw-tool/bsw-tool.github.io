@@ -8,7 +8,7 @@ function initArithmeticDrill() {
   root.setAttribute('aria-labelledby', 'ad-title');
   root.innerHTML = `
     <div class="ad-shell">
-      <header class="ad-header"><span class="ad-brand">± <strong>Hitung cepat</strong></span><button id="ad-close" type="button" class="ad-text-button">Kembali ke CAT</button></header>
+      <header class="ad-header"><span class="ad-brand">± <strong>Hitung cepat</strong></span><theme-picker></theme-picker><button id="ad-close" type="button" class="ad-text-button">Kembali ke CAT</button></header>
       <div class="ad-intro"><p class="ad-eyebrow">LATIHAN MANDIRI · TIME ATTACK</p><h1 id="ad-title" tabindex="-1">Drill hitung</h1><p>Selesaikan sebanyak mungkin hitungan dengan benar sebelum waktu habis.</p></div>
       <p id="ad-storage-warning" class="ad-notice" role="status" hidden></p>
       <nav class="ad-tabs" aria-label="Mode drill"><button id="ad-tab-practice" type="button" aria-pressed="true">Operasi hitung</button><button id="ad-tab-factor" type="button" aria-pressed="false">Faktor prima</button><button id="ad-tab-stats" type="button" aria-pressed="false">Statistik</button></nav>
