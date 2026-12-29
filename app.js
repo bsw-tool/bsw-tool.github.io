@@ -516,7 +516,8 @@ function renderExam() {
   $('question-image').replaceChildren();
   appendImage($('question-image'), question.prompt_image);
   if (question.prompt_image?.contains_text) appendAlternative($('question-image'), question.prompt);
-  const figural = session.settings.mode === 'figural';
+  const figural = session.settings.mode === 'figural' ||
+    (session.settings.mode === 'combined' && question.option_images?.length === 5 && question.option_images.every(Boolean));
   $('answer-options').classList.toggle('figural-options', figural);
   $('answer-options').replaceChildren(...question.options.map((option, index) => {
     const choice = element('div', undefined, 'option-choice');
