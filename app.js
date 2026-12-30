@@ -720,6 +720,10 @@ function renderResults() {
     if (review.choice === null) details.append(element('p', 'Soal ini tidak dijawab. Nilai: 0.'));
     details.append(element('p', review.explanation, 'review-note'));
     appendImage(details, review.explanation_image);
+    const copy = element('button', 'Salin untuk AI', 'secondary-button');
+    copy.type = 'button';
+    copy.addEventListener('click', () => AiExport.open(session, index));
+    details.append(copy);
     return details;
   }));
 }
@@ -813,6 +817,7 @@ $('cancel-finish').addEventListener('click', () => $('finish-dialog').close());
 $('confirm-finish').addEventListener('click', () => runAction(async () => {
   acceptSnapshot(await api(sessionPath('/finish'), 'POST'));
 }));
+$('open-export').addEventListener('click', () => AiExport.open(session));
 $('review-button').addEventListener('click', () => {
   $('review-list').hidden = !$('review-list').hidden;
   $('review-button').setAttribute('aria-expanded', String(!$('review-list').hidden));

@@ -436,3 +436,23 @@ theme-picker select:focus-visible { outline: none; }
 [data-theme=dark] #mastery-screen .practice { --tone: var(--warning); --wash: var(--warning-bg); }
 [data-theme=dark] #mastery-screen .weak { --tone: var(--negative); --wash: #442330; }
 [data-theme=dark] #mastery-screen .pending { --tone: var(--muted); --wash: var(--hover); --segment: #657692; }
+
+#ai-export { width: min(590px, calc(100% - 24px)); }
+#export-form, #export-settings { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.export-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.export-header h2, #export-form p, #export-form .dialog-actions { margin: 0; }
+#export-form fieldset { min-width: 0; border: 1px solid var(--line); padding: 10px 14px; margin: 0; border-radius: 8px; }
+#export-form legend { font-weight: 500; }
+.export-choices { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.export-choices label { display: flex; align-items: center; min-height: 34px; gap: 7px; cursor: pointer; }
+.export-choices input { margin: 0; width: 18px; height: 18px; accent-color: var(--blue); }
+#export-count { color: var(--link); }
+#export-form .dialog-actions { position: sticky; bottom: -22px; padding: 10px 0; background: var(--panel); gap: 8px; }
+#export-form .dialog-actions button { flex: 1 0 auto; min-height: 42px; }
+#export-status:empty { display: none; }
+#export-text { width: 100%; background: var(--field); color: var(--text); }
+@media (max-width: 540px) {
+  #ai-export { padding: 16px; }
+  #export-form .dialog-actions { bottom: -16px; gap: 5px; }
+  #export-form .dialog-actions button { font-size: 13px; padding: 6px; }
+}

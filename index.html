@@ -11,6 +11,8 @@
   <script src="./arithmetic-engine.js" defer></script>
   <script src="./arithmetic-drill.js" defer></script>
   <script src="./mastery.js" defer></script>
+  <script src="./assets/jspdf.umd.min.js" defer></script>
+  <script src="./assets/ai-export.js" defer></script>
   <script type="module" src="./static-bootstrap.mjs"></script>
 </head>
 <body data-screen="entry">
@@ -215,11 +217,73 @@
         <button type="button" id="result-mastery" class="secondary-button" hidden>Lihat penguasaan</button>
       </div>
     </section>
-    <div class="result-actions"><button id="review-button" class="blue-button" type="button" aria-expanded="false" aria-controls="review-list">Lihat Pembahasan</button><button id="restart-button" class="secondary-button" type="button">Latihan Baru</button></div>
+    <div class="result-actions"><button id="review-button" class="blue-button" type="button" aria-expanded="false" aria-controls="review-list">Lihat Pembahasan</button><button id="open-export" type="button" class="secondary-button" aria-haspopup="dialog">Ekspor untuk AI</button><button id="restart-button" class="secondary-button" type="button">Latihan Baru</button></div>
     <section id="review-list" class="review-list" aria-label="Pembahasan soal" hidden></section>
   </main>
 
   <footer id="footer">Simulasi mandiri · Versi statis · Progres tersimpan di browser ini</footer>
+  <dialog id="ai-export" aria-labelledby="export-title">
+    <form id="export-form" method="dialog">
+      <header class="export-header">
+        <h2 id="export-title">Ekspor untuk AI</h2>
+        <button class="secondary-button" formnovalidate>Tutup</button>
+      </header>
+      <div id="export-settings">
+        <p class="secondary">Salin atau unduh, lalu kirim sendiri ke AI pilihan Anda. Nama peserta tidak disertakan.</p>
+        <fieldset>
+          <legend>Bagian</legend>
+          <div id="export-sections" class="export-choices"></div>
+        </fieldset>
+        <div class="practice-fields">
+          <label for="export-filter">Pilih soal</label>
+          <select id="export-filter">
+            <option value="all">Semua soal</option>
+            <option value="practice">Salah, kosong, atau TKP di bawah 5</option>
+            <option value="wrong">Salah (TWK / TIU)</option>
+            <option value="blank">Tidak dijawab</option>
+            <option value="tkp">TKP dijawab, skor di bawah 5</option>
+            <option value="slow">Waktu pengerjaan lama</option>
+            <option value="manual">Nomor tertentu</option>
+          </select>
+          <label for="export-seconds" hidden>Minimal (detik)</label>
+          <input id="export-seconds" type="number" value="60" min="1" required hidden>
+          <label for="export-numbers" hidden>Nomor dalam sesi</label>
+          <input id="export-numbers" placeholder="Contoh: 1, 4, 8-10" required hidden>
+          <label for="export-goal">Tujuan</label>
+          <select id="export-goal">
+            <option value="tutor">Tutor langkah demi langkah</option>
+            <option value="fast">Trik cepat</option>
+            <option value="weak">Analisis kelemahan</option>
+            <option value="verify">Validasi kunci secara mandiri</option>
+            <option value="tkp">Evaluasi TKP</option>
+          </select>
+        </div>
+        <div class="export-choices">
+          <label><input type="checkbox" id="export-instructions">Sertakan instruksi untuk AI</label>
+        </div>
+        <fieldset id="export-fields">
+          <legend>Sertakan</legend>
+          <div class="export-choices">
+            <label><input type="checkbox" name="answer" checked>Jawaban saya</label>
+            <label><input type="checkbox" name="key" checked>Kunci dan bobot</label>
+            <label><input type="checkbox" name="time" checked>Waktu per soal</label>
+            <label><input type="checkbox" name="stats" checked>Statistik sesi</label>
+            <label><input type="checkbox" name="explanation">Pembahasan asli</label>
+          </div>
+        </fieldset>
+        <p id="export-blind" class="secondary" hidden>AI akan menerima soal tanpa jawaban, nilai, waktu, atau pembahasan.</p>
+        <strong id="export-count" role="status"></strong>
+        <p id="export-images" class="secondary" hidden>Gunakan PDF untuk menyertakan gambar. Salinan dan Markdown hanya memuat teks dan deskripsi gambar yang tersedia.</p>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="export-copy" class="secondary-button">Salin teks</button>
+        <button type="button" id="export-md" class="secondary-button">Unduh MD</button>
+        <button type="button" id="export-pdf" class="blue-button">Unduh PDF</button>
+      </div>
+      <p id="export-status" role="status"></p>
+      <textarea id="export-text" aria-label="Teks untuk disalin" readonly rows="5" hidden></textarea>
+    </form>
+  </dialog>
   <dialog id="image-dialog" class="image-dialog" aria-labelledby="image-title">
     <h2 id="image-title">Gambar soal</h2>
     <p class="secondary">Waktu ujian tetap berjalan. Geser gambar jika ukurannya melebihi layar.</p>
